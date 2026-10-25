@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Immediate Theme Initializer (prevents FOUC) -->
+  <script>
+    (function(){
+      try{
+        var s = localStorage.getItem('vit_theme');
+        var d = s ? s === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if(d){ document.documentElement.classList.add('dark'); document.documentElement.setAttribute('data-theme','dark'); }
+        else{ document.documentElement.classList.remove('dark'); document.documentElement.setAttribute('data-theme','light'); }
+      }catch(e){}
+    })();
+  </script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VIT Shuttle System - Mobile Portal</title>
@@ -52,6 +64,9 @@
       </div>
     </div>
     <div class="flex items-center gap-1.5">
+      <button id="themeToggleBtn" onclick="toggleTheme()" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
+        <span class="material-symbols-outlined text-[20px]" id="themeToggleIcon">dark_mode</span>
+      </button>
       <button onclick="toggleNotificationHub()" class="relative w-9 h-9 rounded-xl border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-slate-100 transition active:scale-95" title="Notifications">
         <span class="material-symbols-outlined text-[20px]">notifications</span>
         <span id="unreadNotifBadge" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
@@ -815,5 +830,50 @@
       document.getElementById('toast').classList.add('hidden');
     }
   </script>
+<script>
+
+  // ══════════════════════════════════════════════════════
+  // 🌓 THEME CONTROLLER (Dark / Light Theme)
+  // ══════════════════════════════════════════════════════
+  function initTheme() {
+    try {
+      var s = localStorage.getItem('vit_theme');
+      var isDark = s ? s === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      applyTheme(isDark);
+    } catch(e) {}
+  }
+
+  function applyTheme(isDark) {
+    try {
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('vit_theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', 'light');
+        localStorage.setItem('vit_theme', 'light');
+      }
+      document.querySelectorAll('#themeToggleIcon, .theme-toggle-icon').forEach(function(el) {
+        el.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+      document.querySelectorAll('#themeToggleBtn, .theme-toggle-btn').forEach(function(btn) {
+        btn.setAttribute('title', isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme');
+      });
+    } catch(e) {}
+  }
+
+  function toggleTheme() {
+    var isDark = document.documentElement.classList.contains('dark');
+    applyTheme(!isDark);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTheme);
+  } else {
+    initTheme();
+  }
+
+</script>
 </body>
 </html>
