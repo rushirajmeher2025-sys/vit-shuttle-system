@@ -147,6 +147,38 @@ const server = http.createServer(async (req, res) => {
         return;
     }
 
+    // Serve bundled UI assets under /shuttle-ui/*
+    if (req.method === 'GET' && parsedUrl.startsWith('/shuttle-ui/')) {
+        const publicUiDir = path.resolve(__dirname, 'public', 'shuttle-ui');
+        const relPath = parsedUrl.slice('/shuttle-ui/'.length);
+        const targetPath = path.resolve(publicUiDir, relPath);
+        if (!targetPath.startsWith(publicUiDir + path.sep)) {
+            res.writeHead(403, { 'Content-Type': 'text/plain' });
+            res.end('Forbidden');
+            return;
+        }
+        const mimeTypes = {
+            '.css': 'text/css; charset=utf-8',
+            '.js': 'application/javascript; charset=utf-8',
+            '.woff2': 'font/woff2',
+            '.png': 'image/png',
+            '.txt': 'text/plain; charset=utf-8'
+        };
+        try {
+            const data = fs.readFileSync(targetPath);
+            const ext = path.extname(targetPath).toLowerCase();
+            res.writeHead(200, {
+                'Content-Type': mimeTypes[ext] || 'application/octet-stream',
+                'Cache-Control': 'public, max-age=86400'
+            });
+            res.end(data);
+        } catch (err) {
+            res.writeHead(404, { 'Content-Type': 'text/plain' });
+            res.end('Asset not found');
+        }
+        return;
+    }
+
     // Health & System Diagnostic Endpoint
     if (req.method === 'GET' && parsedUrl === '/api/health') {
         res.setHeader('Content-Type', 'application/json');
