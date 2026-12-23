@@ -134,10 +134,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Serve Web Frontend
-    if (req.method === 'GET' && (parsedUrl === '/' || parsedUrl === '' || parsedUrl === '/index.html')) {
-        const indexPath = path.join(__dirname, 'public', 'index.html');
+    if (req.method === 'GET' && (parsedUrl === '/' || parsedUrl === '' || parsedUrl === '/index.html' || parsedUrl === '/map' || parsedUrl === '/map.html' || parsedUrl === '/portal' || parsedUrl === '/portal.html')) {
+        let fileName = 'index.html';
+        if (parsedUrl === '/map' || parsedUrl === '/map.html') fileName = 'map.html';
+        else if (parsedUrl === '/portal' || parsedUrl === '/portal.html') fileName = 'portal.html';
+        const pagePath = path.join(__dirname, 'public', fileName);
         try {
-            const html = fs.readFileSync(indexPath, 'utf-8');
+            const html = fs.readFileSync(pagePath, 'utf-8');
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(html);
         } catch (err) {

@@ -7,9 +7,9 @@
   <title>VIT Shuttle System - Campus Transit &amp; Operations Hub</title>
 
   <!-- Google Fonts & Material Symbols -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  
+  
+  
   <link rel="stylesheet" href="shuttle-ui/outlined.css" />
   
   <!-- Leaflet CSS & JS for Google Maps Tile Layer -->
@@ -319,8 +319,8 @@
       }
     })();
 
-    </script></head>
-<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen select-none flex flex-col justify-between overflow-x-hidden">
+    </script><link rel="stylesheet" href="shuttle-ui/design.css"><script src="shuttle-ui/design.js"></script></head>
+<body data-page="home" class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen select-none flex flex-col justify-between overflow-x-hidden">
 
   <!-- A11y Skip Link for Screen Readers and Keyboard Navigation -->
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-sky-600 focus:text-white focus:rounded-xl focus:shadow-lg focus:font-bold focus:text-xs">
@@ -373,189 +373,40 @@
         </div>
       </header>
 
-      <main id="main-content" class="px-4 sm:px-6 md:px-8 pt-4 sm:pt-6 space-y-4 sm:space-y-6 flex-1"><section id="ride" aria-label="Shuttle routes">
-<article id="trip">
-<small>VELLORE &nbsp; / &nbsp; SIMULATED SERVICE</small>
-<div aria-live="polite"><h2 id="routeName"></h2><div id="arrival"></div><div id="details"></div></div>
-<button onclick="switchTab('map')">View on map &nbsp; ↗</button>
-<svg viewBox="0 0 320 210" aria-hidden="true">
-<defs><pattern id="windows" width="17" height="19" patternUnits="userSpaceOnUse"><rect width="9" height="11" fill="#438393"/></pattern></defs>
-<circle cx="212" cy="104" r="86" fill="#ffd687"/>
-<path fill="#25647b" d="M56 175V95h50V65h67v60h37V88h55V56h55v154H0Z"/>
-<path fill="url(#windows)" d="M110 76h60v80h-60zM272 64h48v100h-48z"/>
-<path fill="#07394d" d="M0 201Q60 140 145 160T320 143v67H0Z"/>
-<ellipse cx="184" cy="185" rx="124" ry="9" fill="#082039"/>
-<g transform="translate(67 79) skewY(-4)">
-<rect width="222" height="103" rx="17" fill="#effbfa"/>
-<path fill="#33d6b2" d="M0 71h222v23H0z"/>
-<rect x="6" y="8" width="80" height="57" rx="10" fill="#092741"/>
-<path fill="#265375" d="M10 28h72v20L10 60z"/>
-<text x="46" y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffd786" id="sign">VIT 101</text>
-<path stroke="#173752" stroke-width="26" d="M108 10v79m32-79v49m31-49v49m31-49v49"/>
-<path stroke="#fff" stroke-width="7" d="M6 81h15m48 0h15"/>
-<path stroke="#123456" stroke-width="4" d="M28 85h34"/>
-<g stroke="#081f36" stroke-width="9" fill="#a3c0cd"><circle cx="48" cy="102" r="11"/><circle cx="111" cy="102" r="12"/><circle cx="191" cy="102" r="12"/></g></g></svg>
+      <main id="main-content" class="px-4 sm:px-6 md:px-8 pt-4 sm:pt-6 space-y-4 sm:space-y-6 flex-1">
+   <div id="commute">
+    <section id="journey">
+     <div class="line"><span><span class="material-symbols-outlined" aria-hidden="true">directions_bus</span> <b id="sign"></b></span><small>Simulation</small></div>
+     <div aria-live="polite"><h2 id="routeName"></h2><div id="arrival"></div><p id="details"></p></div>
+     <button id="track" aria-label="View selected shuttle on map" onclick="switchTab('map')">View on map <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+    </section>
+    <section id="choices"><h2>Campus routes</h2><div id="options"></div></section>
+    <button id="ticket" onclick="toggleQRModal()"><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span><span>Boarding pass<small id="passTimerPortal">VALID 14m 58s</small></span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    <section id="tools"><h2>Campus access</h2><div><button onclick="openStudentPortalModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">school</span>Student</button><button onclick="openFacultyModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">local_library</span>Faculty</button><button onclick="openDriverModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">directions_bus</span>Driver</button><button onclick="openAdminModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Admin</button><button onclick="showVisitorInfoSPA()"><span class="material-symbols-outlined" aria-hidden="true">info</span>Visitor</button></div></section>
+    <div hidden><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200 uppercase" id="driverStatusBadgeSPA">SHIFT ACTIVE</span><p class="text-xs sm:text-sm text-slate-600" id="portalPassHolderText">Rushi Raj Meher • 21BCE1042 • #VIT-PASS-2026</p></div>
+   </div>
+   <div id="updates"><section aria-labelledby="bulletinsTitle" class="pt-1">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs sm:text-sm font-bold text-slate-500 uppercase tracking-wider" id="bulletinsTitle">Campus updates</span>
+<button class="text-xs sm:text-sm font-bold text-sky-600 hover:underline" onclick="toggleNotificationHubSPA()">View All (<span id="bulletinCountSPA">3</span>)</button>
+</div>
+<div aria-live="polite" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3" id="bulletinListSPA" role="feed">
+<article class="p-3 sm:p-3.5 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
+<span aria-hidden="true" class="material-symbols-outlined text-amber-500 text-lg sm:text-xl">bolt</span>
+<div>
+<p class="text-xs sm:text-sm font-bold text-slate-800">Frequency Boosted</p>
+<p class="text-[11px] sm:text-xs text-slate-600 leading-snug">Headway boosted to 4–6 mins during campus evening peak (5:00 PM – 8:30 PM).</p>
+</div>
 </article>
-<div id="routes"><h2>Campus routes</h2></div></section>
-<h2 class="accessTitle">Campus portals</h2>
-
-        <!-- Responsive Portal Cards Grid (1 col mobile, 2 col tablet, 4 col desktop) -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" aria-label="Role Access Consoles">
-          <!-- Student Portal -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">school</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">₹20 TICKET</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Student Portal</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Access campus transit with your verified @vitstudent.ac.in credentials</p>
-            </div>
-            <div class="flex gap-2 mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openStudentPortalModalSPA()" class="flex-1 py-2.5 px-3 bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">badge</span> Pass
-              </button>
-              <button onclick="switchTab('map')" class="flex-1 py-2.5 px-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                Live Map <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Faculty Portal (Gated with Institutional Verification) -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">star</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">FREE VIP</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Faculty Portal</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Complimentary VIP Transit Corridor across all campus academic blocks</p>
-            </div>
-            <div class="mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openFacultyModalSPA()" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
-                Launch Console
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Driver Console (Gated with Driver PIN) -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">directions_car</span>
-                </div>
-                <span id="driverStatusBadgeSPA" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200 uppercase">SHIFT ACTIVE</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Driver Console</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">GPS telemetry broadcasting, route progression, &amp; dispatch status</p>
-            </div>
-            <div class="mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openDriverModalSPA()" class="w-full py-2.5 px-4 bg-amber-700 hover:bg-amber-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">key</span>
-                Driver Console
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Admin Console (Gated with Security Key) -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">shield</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-900 border border-rose-200 uppercase">OPS CONTROL</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Admin Console</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Fleet telemetry dispatch, corridors, rosters &amp; audit engine</p>
-            </div>
-            <div class="mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openAdminModalSPA()" class="w-full py-2.5 px-4 bg-rose-700 hover:bg-rose-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">admin_panel_settings</span>
-                Operations Center
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Responsive Split Grid for Secondary Information (Pass + Visitor Guide + Bulletins) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
-          <!-- Digital Transit Pass Card -->
-          <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3" aria-label="Digital Transit Pass Preview">
-            <div class="flex items-center justify-between text-xs">
-              <span class="inline-flex items-center gap-1.5 font-bold text-sky-700 text-[11px] sm:text-xs uppercase tracking-wide">
-                <span class="w-2 h-2 rounded-full bg-sky-600" aria-hidden="true"></span>
-                NFC &amp; QR Verified Pass
-              </span>
-              <span id="passTimerPortal" class="px-2.5 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full font-mono text-[11px] sm:text-xs font-bold" role="status" aria-live="polite">
-                VALID 14m 58s
-              </span>
-            </div>
-            <div>
-              <h4 class="text-sm sm:text-base font-bold text-slate-900">Digital Transit Pass</h4>
-              <p id="portalPassHolderText" class="text-xs sm:text-sm text-slate-600">Rushi Raj Meher • 21BCE1042 • #VIT-PASS-2026</p>
-            </div>
-            <button onclick="toggleQRModal()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">qr_code_scanner</span>
-              Show QR Boarding Pass
-            </button>
-          </section>
-
-          <!-- Quick Visitor Guide Utility & Demonstration Access -->
-          <div class="space-y-3">
-            <button onclick="showVisitorInfoSPA()" class="w-full text-left bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between hover:bg-slate-50 transition cursor-pointer" aria-label="Campus Visitor and Parent Transit Guide">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined text-xl">account_balance</span>
-                </div>
-                <div>
-                  <p class="text-xs sm:text-sm font-bold text-slate-800">Campus Visitor &amp; Parent Guide</p>
-                  <p class="text-[11px] sm:text-xs text-slate-500">Katpadi Gate 1 • Anna Auditorium Parking • Cash/UPI</p>
-                </div>
-              </div>
-              <span class="material-symbols-outlined text-slate-400 text-sm" aria-hidden="true">chevron_right</span>
-            </button>
-
-            <button onclick="switchTab('map')" class="w-full py-2.5 px-4 bg-sky-50 border border-sky-200 text-sky-700 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:bg-sky-100 transition active:scale-[0.98]">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">explore</span>
-              Explore Interactive Campus Map View
-            </button>
-          </div>
-        </div>
-
-        <!-- Live Campus Bulletins -->
-        <section class="pt-1" aria-labelledby="bulletinsTitle">
-          <div class="flex items-center justify-between mb-2">
-            <span id="bulletinsTitle" class="text-xs sm:text-sm font-bold text-slate-500 uppercase tracking-wider">Live Campus Bulletins</span>
-            <button onclick="toggleNotificationHubSPA()" class="text-xs sm:text-sm font-bold text-sky-600 hover:underline">View All (<span id="bulletinCountSPA">3</span>)</button>
-          </div>
-          <div id="bulletinListSPA" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3" role="feed" aria-live="polite">
-            <article class="p-3 sm:p-3.5 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
-              <span class="material-symbols-outlined text-amber-500 text-lg sm:text-xl" aria-hidden="true">bolt</span>
-              <div>
-                <p class="text-xs sm:text-sm font-bold text-slate-800">Frequency Boosted</p>
-                <p class="text-[11px] sm:text-xs text-slate-600 leading-snug">Headway boosted to 4–6 mins during campus evening peak (5:00 PM – 8:30 PM).</p>
-              </div>
-            </article>
-            <article class="p-3 sm:p-3.5 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
-              <span class="material-symbols-outlined text-rose-500 text-lg sm:text-xl" aria-hidden="true">build</span>
-              <div>
-                <p class="text-xs sm:text-sm font-bold text-slate-800">TT Portico Diversion</p>
-                <p class="text-[11px] sm:text-xs text-slate-600 leading-snug">Turnaround diversion near Technology Tower portico; alight at SMV junction.</p>
-              </div>
-            </article>
-          </div>
-        </section>
-      </main>
+<article class="p-3 sm:p-3.5 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
+<span aria-hidden="true" class="material-symbols-outlined text-rose-500 text-lg sm:text-xl">build</span>
+<div>
+<p class="text-xs sm:text-sm font-bold text-slate-800">TT Portico Diversion</p>
+<p class="text-[11px] sm:text-xs text-slate-600 leading-snug">Turnaround diversion near Technology Tower portico; alight at SMV junction.</p>
+</div>
+</article>
+</div>
+</section></div></main>
     </div>
 
     <!-- ======================================================== -->
@@ -610,13 +461,10 @@
 
         <!-- Corridor Filter Chips -->
         <div class="flex gap-2 overflow-x-auto pb-1 text-xs sm:text-sm no-scrollbar" role="group" aria-label="Filter Shuttles">
-          <button id="spaChipAll" onclick="setShuttleFilterSPA('all')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition">● All Shuttles</button>
-          <button id="spaChip101" onclick="setShuttleFilterSPA('101')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap flex items-center gap-1 active:scale-95 transition">
-            <span class="material-symbols-outlined text-xs sm:text-sm" aria-hidden="true">directions_bus</span>
-            Bus 101 (Men's Express • ₹20)
-          </button>
-          <button id="spaChip102" onclick="setShuttleFilterSPA('102')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap active:scale-95 transition">🌸 Bus 102</button>
-          <button id="spaChip201" onclick="setShuttleFilterSPA('201')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap active:scale-95 transition">⭐ Shuttle 201</button>
+          <button id="spaChipAll" onclick="setShuttleFilterSPA('all')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition">All</button>
+          <button id="spaChip101" onclick="setShuttleFilterSPA('101')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap flex items-center gap-1 active:scale-95 transition">101</button>
+          <button id="spaChip102" onclick="setShuttleFilterSPA('102')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap active:scale-95 transition">102</button>
+          <button id="spaChip201" onclick="setShuttleFilterSPA('201')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap active:scale-95 transition">201 VIP</button>
         </div>
 
         <!-- Telemetry status notification pill -->
@@ -773,23 +621,23 @@
     <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 sm:py-2.5 w-full max-w-md sm:max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-8" aria-label="Main Navigation">
       <div class="flex items-center justify-around">
         <button id="navBtnPortal" onclick="switchTab('portal')" class="flex flex-col items-center justify-center text-sky-600 font-bold px-3 py-1 transition touch-target" aria-label="Portal Hub Tab">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">grid_view</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Portals</span>
+          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">home</span>
+          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Home</span>
         </button>
         <button id="navBtnMap" onclick="switchTab('map')" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="Live Campus Map Tab">
           <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">map</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Live Map</span>
+          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Map</span>
         </button>
-        <button onclick="switchTab('map'); setShuttleFilterSPA('all');" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="All Shuttles Filter">
+        <button onclick="switchTab('all')" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="All Shuttles Filter">
           <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">alt_route</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Corridors</span>
+          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Routes</span>
         </button>
         <button onclick="toggleQRModal()" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="Digital Transit Pass">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">badge</span>
+          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">qr_code_2</span>
           <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Pass</span>
         </button>
         <button onclick="toggleNotificationHubSPA()" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="Campus Alerts">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">warning</span>
+          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">notifications</span>
           <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Alerts</span>
         </button>
       </div>
@@ -1141,7 +989,7 @@
       </div>
       <div>
         <h3 id="spaQrTitle" class="text-base sm:text-lg font-bold text-slate-900">Digital Transit Pass</h3>
-        <p id="spaQrSub" class="text-xs text-slate-500">Scan at shuttle door NFC / Optical Reader</p>
+        <p id="spaQrSub" class="text-xs text-slate-500">Demo only · Not valid for boarding</p>
       </div>
       <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center justify-center">
         <svg class="w-44 h-44 sm:w-48 sm:h-48" viewBox="0 0 100 100" fill="currentColor" aria-label="Transit Boarding Pass QR Code" role="img">
@@ -1177,7 +1025,7 @@
         <span id="spaQrCodeText" class="text-[11px] font-mono text-slate-500 font-bold mt-2">ID: VIT-21BCE1042-SJT</span>
       </div>
       <div class="flex items-center justify-between text-xs px-2">
-        <span class="text-slate-500">Security Auto-refresh:</span>
+        <span class="text-slate-500">Demo refresh</span>
         <span class="text-emerald-600 font-bold font-mono">14s</span>
       </div>
       <button onclick="toggleQRModal()" class="w-full py-2.5 bg-sky-600 text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-sky-700 transition">
@@ -1566,21 +1414,21 @@
         tabMap.classList.add('hidden');
         navBtnPortal.className = 'flex flex-col items-center justify-center text-sky-600 font-bold px-3 py-1 transition touch-target';
         navBtnMap.className = 'flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (tab === 'map') {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } else if (tab === 'map' || tab === 'all') {
         tabPortal.classList.add('hidden');
         tabMap.classList.remove('hidden');
         navBtnMap.className = 'flex flex-col items-center justify-center text-sky-600 font-bold px-3 py-1 transition touch-target';
         navBtnPortal.className = 'flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'instant' });
         
         setTimeout(() => {
           if (window.mapSPAInstance) {
             window.mapSPAInstance.invalidateSize();
-            setShuttleFilterSPA(currentShuttleSPA);
+            setShuttleFilterSPA(tab === 'all' ? 'all' : currentShuttleSPA);
             
           }
-        }, 120);
+        }, 16);
       }
     }
 
@@ -1656,25 +1504,11 @@
         lng: 79.1588
       }
     };
-    const routeNames = {'101':"Men’s Express",'102':"Ladies’ Loop",'201':'VIP Loop'};
     function selectPortalRoute(id) {
-      const p = spaBusProfiles[id];
       currentShuttleSPA = id;
-      document.getElementById('routeName').textContent = routeNames[id];
-      document.getElementById('sign').textContent = 'VIT ' + id;
-      document.getElementById('arrival').textContent = p.nextPill.split(': ').pop().split(' (')[0] + ' in ' + p.eta + ' min';
-      document.getElementById('details').textContent = '#' + id + ' · ' + p.speed + ' km/h · ' + p.crowd.replace('● ', '') + ' crowding';
-      document.querySelectorAll('#routes button').forEach(btn => btn.setAttribute('aria-pressed',btn.dataset.route === id));
+      displayRoute(id);
     }
-    for (const [id,name] of Object.entries(routeNames)) {
-      const p = spaBusProfiles[id];
-      const btn = document.createElement('button');
-      btn.dataset.route = id;
-      btn.innerHTML = '<b>'+id+'</b><span>'+name+'<small>'+p.badge+'</small></span><strong>'+p.eta+' min</strong>';
-      btn.onclick = () => selectPortalRoute(id);
-      document.getElementById('routes').append(btn);
-    }
-    selectPortalRoute('101');
+    mountRoutes(spaBusProfiles, selectPortalRoute);
 
 
     const spaStops = [
@@ -1945,7 +1779,7 @@
       if (m && mapSPA) {
         mapSPA.flyTo(m.getLatLng(), 17, { animate: true, duration: 0.8 });
       }
-      triggerToast(`Tracking ${p.name} on Google Maps`);
+      
     }
 
     function zoomSPA(delta) {
@@ -2426,7 +2260,7 @@
       const isDark = document.documentElement.classList.toggle('dark');
       document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
       localStorage.setItem('vit_theme', isDark ? 'dark' : 'light');
-      triggerToast(isDark ? '🌙 Switched to Dark Mode' : '☀️ Switched to Light Mode');
+      
     }
 
     window.addEventListener('DOMContentLoaded', () => {
