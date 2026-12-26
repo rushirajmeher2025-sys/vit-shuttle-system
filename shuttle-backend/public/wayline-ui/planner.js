@@ -81,17 +81,17 @@ function render(){
  const {ride,path,foot,id,mins}=trip()
  const mode=(isWalk,m)=>btn(isWalk?'walk':'bus',icon(isWalk?'footprints':'bus')+'<span>'+(isWalk?'Walk':'Bus '+id)+'<small>'+clock(m)+'</small></span>','','aria-pressed="'+(walk===isWalk)+'"')
  const step=(key,label)=>'<span class="step">'+icon(key)+label+'</span>'
- let title=row('<h1>Plan your trip</h1>','<small>8:45 AM · Demo</small>')
+ let title=row('<h1>Plan your trip</h1>','<small>8:45 AM</small>')
  let inputs='<div class="selector">'+btn('from','<span class="dot"></span>'+stops[start][0]+'<small>From</small>','line')+btn('to','<span class="pin">'+icon('map-pin')+'</span>'+stops[end][0]+'<small>To</small>','line')+'</div>'
  let modes='<div class="mode">'+mode(false,ride+6)+mode(true,foot)+'</div>'
- let detail=row('<div class="big">'+mins+' min</div>','<div class="time">'+(walk?'Free':vip?'Faculty · Free':'₹20 · Demo')+'<small>'+(walk?'On foot':'Departs 8:49 AM')+'</small></div>')
+ let detail=row('<div class="big">'+mins+' min</div>','<div class="time">'+(walk?'Free':vip?'Faculty · Free':'₹20')+'<small>'+(walk?'':'Departs 8:49 AM')+'</small></div>')
  let steps='<div class="steps">'+(walk?step('footprints','Walk directly to '+stops[end][0]):step('footprints','2 min')+'<i></i>'+step('clock','2 min')+'<i></i>'+step('bus',ride+' min')+'<i></i>'+step('footprints','2 min'))+'</div>'
- let content=title+inputs+modes+detail+steps+btn('go',(walk?'Start walking':'View journey')+icon('arrow-right'),'primary')
+ let content=title+inputs+modes+detail+btn('go',(walk?'Start walking':'View journey')+icon('arrow-right'),'primary')
  if(phase){
  let list=path.map((i,n)=>'<div class="item">'+icon(n===0?'navigation':'map-pin')+stops[i][0]+'<span class="spacer"></span><small>'+clock(walk?Math.round(n*foot/(path.length-1)):4+Math.round(n*ride/(path.length-1)))+'</small></div>').join('')
  content=row(btn('reset',icon('arrow-left'),'','aria-label="Back to planner"'),'<span class="eyebrow">Simulated journey</span>')+'<h1 class="gap">'+(phase===3?'Arrived at ':walk?'Walk to ':'Bus '+id+' to ')+stops[end][0]+'</h1>'
  if(phase===3)content+='<p>Arrival '+clock(mins)+' · '+mins+' min</p>'+btn('reset','Plan another trip','primary')
- else content+='<p>'+(walk?'Follow the dotted route.':phase===1?'Walk 2 min to the stop. Board at 8:49 AM.':'Get off at '+stops[end][0]+', then walk 2 min.')+'</p>'+list+'<p class="gap">Arrive by '+clock(mins)+'</p>'+btn('remind',icon(remind?'check':'bell')+(remind?'Reminder on':'Remind me before arrival'))+btn('next',phase===1?'Simulate boarding':'Simulate arrival','primary')
+ else content+='<p>'+(walk?'Follow the dotted route.':phase===1?'Walk 2 min to the stop. Board at 8:49 AM.':'Get off at '+stops[end][0]+', then walk 2 min.')+'</p>'+(phase===1?steps:'')+list+'<p class="gap">Arrive by '+clock(mins)+'</p>'+btn('remind',icon(remind?'check':'bell')+(remind?'Reminder on':'Remind me before arrival'))+btn('next',phase===1?'Simulate boarding':'Simulate arrival','primary')
  }
  syncTrip(id,stops[start][0],stops[end][0])
  if(!walk&&phase>0&&phase!==3)content+=btn('fleet',icon('locate')+'Find bus '+id+' on fleet map','routeLink')

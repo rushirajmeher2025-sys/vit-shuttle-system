@@ -250,7 +250,7 @@ class _PlannerState extends State<Planner> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('Plan your trip', style: heading),
-                Text('8:45 AM · Demo',
+                Text('8:45 AM',
                     style: TextStyle(color: kTextMuted, fontSize: 12))
               ]),
           const SizedBox(height: 16),
@@ -272,24 +272,13 @@ class _PlannerState extends State<Planner> {
                 Text('${trip.minutes} min',
                     style: heading.copyWith(fontSize: 31)),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(walk ? 'Free' : 'INR 20 · Demo',
+                  Text(walk ? 'Free' : 'INR 20',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text(walk ? 'On foot' : 'Departs 8:49 AM',
-                      style: TextStyle(fontSize: 12, color: kTextMuted))
+                  if (!walk)
+                    Text('Departs 8:49 AM',
+                        style: TextStyle(fontSize: 12, color: kTextMuted))
                 ])
               ]),
-          const SizedBox(height: 12),
-          Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 4,
-              children: walk
-                  ? [step(Icons.directions_walk, trip.foot)]
-                  : [
-                      step(Icons.directions_walk, 2),
-                      step(Icons.schedule, 2),
-                      step(Icons.directions_bus_outlined, trip.ride),
-                      step(Icons.directions_walk, 2)
-                    ]),
           const SizedBox(height: 18),
           FilledButton.icon(
               onPressed: () => change(walk ? 2 : 1),
@@ -312,6 +301,18 @@ class _PlannerState extends State<Planner> {
                 : phase == 1
                     ? 'Walk 2 min to the stop. Board at 8:49 AM.'
                     : 'Get off at ${places[to]}, then walk 2 min.'),
+            if (phase == 1) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 4,
+                  children: [
+                    step(Icons.directions_walk, 2),
+                    step(Icons.schedule, 2),
+                    step(Icons.directions_bus_outlined, trip.ride),
+                    step(Icons.directions_walk, 2)
+                  ]),
+            ],
             for (final i in trip.stops)
               ListTile(
                   contentPadding: EdgeInsets.zero,
