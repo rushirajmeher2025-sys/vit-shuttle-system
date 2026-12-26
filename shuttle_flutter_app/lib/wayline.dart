@@ -1,0 +1,579 @@
+part of 'main.dart';
+
+const places = [
+  'Men’s Hostels',
+  'Main Gate',
+  'Library',
+  'SJT',
+  'Tech Tower',
+  'Food Court',
+  'Main Building',
+  'Ladies’ Hostels',
+  'PRP'
+];
+const coords = [
+  Offset(125, 448),
+  Offset(290, 470),
+  Offset(290, 307),
+  Offset(478, 172),
+  Offset(478, 307),
+  Offset(125, 307),
+  Offset(478, 470),
+  Offset(125, 172),
+  Offset(290, 172)
+];
+const services = [
+  [0, 5, 2, 8, 3, 4, 6, 1],
+  [7, 8, 3, 4, 2, 5, 0, 1, 6]
+];
+
+class Trip {
+  final int from, to;
+  final bool walking;
+  Trip(this.from, this.to, this.walking);
+  int get bus => from == 7 || to == 7 ? 102 : 101;
+  List<int> get stops {
+    final line = services[bus - 101],
+        a = line.indexOf(from),
+        b = line.indexOf(to);
+    return a < b
+        ? line.sublist(a, b + 1)
+        : line.sublist(b, a + 1).reversed.toList();
+  }
+
+  int get ride => stops.length + 1;
+  int get foot => 6 + 2 * (stops.length - 1);
+  int get minutes => walking ? foot : ride + 6;
+  String clock(int m) {
+    final t = 525 + m;
+    return '${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')} AM';
+  }
+}
+
+class Planner extends StatefulWidget {
+  final ValueChanged<UserRole> onRole;
+  const Planner({super.key, required this.onRole});
+  @override
+  State<Planner> createState() => _PlannerState();
+}
+
+class _PlannerState extends State<Planner> {
+  int from = 0, to = 3, phase = 0;
+  bool walk = false, alert = false;
+  final zoom = TransformationController();
+  final mapKey = GlobalKey();
+  final scroll = ScrollController();
+  Trip get trip => Trip(from, to, walk);
+  @override
+  void dispose() {
+    zoom.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void change(int next) {
+    setState(() {
+      phase = next;
+      if (next == 0) alert = false;
+    });
+    if (scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  Future<void> choose(bool origin) async {
+    String query = '';
+    final i = await showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (ctx) => Padding(
+            padding: EdgeInsets.fromLTRB(
+                20, 20, 20, MediaQuery.viewInsetsOf(ctx).bottom),
+            child: SafeArea(
+                child: StatefulBuilder(
+                    builder: (ctx, update) =>
+                        Column(mainAxisSize: MainAxisSize.min, children: [
+                          TextField(
+                              decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.search),
+                                  hintText:
+                                      origin ? 'Leaving from' : 'Going to'),
+                              onChanged: (v) =>
+                                  update(() => query = v.trim().toLowerCase())),
+                          Flexible(
+                              child: ListView(shrinkWrap: true, children: [
+                            for (int j = 0; j < places.length; j++)
+                              if (j != (origin ? to : from) &&
+                                  places[j].toLowerCase().contains(query))
+                                ListTile(
+                                    leading:
+                                        const Icon(Icons.location_on_outlined),
+                                    title: Text(places[j]),
+                                    onTap: () => Navigator.pop(ctx, j)),
+                            if (!places.asMap().entries.any((e) =>
+                                e.key != (origin ? to : from) &&
+                                e.value.toLowerCase().contains(query)))
+                              const Text('No matching stops')
+                          ]))
+                        ])))));
+    if (i == null || !mounted) return;
+    zoom.value = Matrix4.identity();
+    setState(() {
+      if (origin) {
+        from = i;
+      } else {
+        to = i;
+      }
+    });
+  }
+
+  void sheet(bool pass) {
+    showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        builder: (ctx) => SafeArea(
+            child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(pass ? 'Shuttle pass' : 'Campus services',
+                          style: heading),
+                      const SizedBox(height: 18),
+                      if (pass) ...[
+                        Icon(Icons.confirmation_number_outlined,
+                            size: 54, color: kBlue),
+                        Center(
+                            child: Text('Bus ${trip.bus} · INR 20',
+                                style: heading)),
+                        Center(child: Text('${places[from]} → ${places[to]}')),
+                        const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 20),
+                            child: Text('Preview only. Not valid for boarding.',
+                                textAlign: TextAlign.center)),
+                        FilledButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Done'))
+                      ] else
+                        for (final role in UserRole.values)
+                          ListTile(
+                              leading: Icon(
+                                  [
+                                    Icons.school_outlined,
+                                    Icons.badge_outlined,
+                                    Icons.directions_bus_outlined
+                                  ][role.index],
+                                  color: kBlue),
+                              title: Text(
+                                  ['Student', 'Faculty', 'Driver'][role.index]),
+                              subtitle: Text(role == UserRole.driver
+                                  ? 'Manage your shift'
+                                  : 'Fleet map and directions'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                plannedBus = trip.bus;
+                                widget.onRole(role);
+                              })
+                    ]))));
+  }
+
+  TextStyle get heading => TextStyle(
+      color: kText,
+      fontWeight: FontWeight.w800,
+      fontSize: 24,
+      letterSpacing: -.9);
+  Widget mode(bool walking) {
+    final selected = walk == walking;
+    return Expanded(
+        child: Material(
+            color: selected ? kBlue.withValues(alpha: .08) : kSurface,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+                side: BorderSide(
+                    color: selected ? kBlue : kBorder,
+                    width: selected ? 2 : 1)),
+            child: InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: () => setState(() => walk = walking),
+                child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 10, horizontal: 9),
+                    child: Row(children: [
+                      Icon(
+                          walking
+                              ? Icons.directions_walk
+                              : Icons.directions_bus_outlined,
+                          color: selected ? kBlue : kText,
+                          size: 20),
+                      const SizedBox(width: 7),
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            Text(walking ? 'Walk' : 'Bus ${trip.bus}',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800)),
+                            Text(
+                                trip.clock(walking ? trip.foot : trip.ride + 6),
+                                style:
+                                    TextStyle(fontSize: 12, color: kTextMuted))
+                          ]))
+                    ])))));
+  }
+
+  Widget stop(bool origin) => InkWell(
+      onTap: () => choose(origin),
+      child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
+          child: Row(children: [
+            Icon(origin ? Icons.radio_button_unchecked : Icons.place_outlined,
+                size: 19, color: origin ? kText : kBlue),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(places[origin ? from : to],
+                    style: const TextStyle(fontWeight: FontWeight.w700))),
+            Text(origin ? 'From' : 'To',
+                style: TextStyle(color: kTextMuted, fontSize: 12))
+          ])));
+  Widget step(IconData icon, int m) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 16),
+        Text('$m min',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))
+      ]);
+  Widget board() =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (phase == 0) ...[
+          Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Plan your trip', style: heading),
+                Text('8:45 AM · Demo',
+                    style: TextStyle(color: kTextMuted, fontSize: 12))
+              ]),
+          const SizedBox(height: 16),
+          DecoratedBox(
+              decoration: BoxDecoration(
+                  color: kSurface2, borderRadius: BorderRadius.circular(15)),
+              child: Column(children: [
+                stop(true),
+                Divider(height: 1, indent: 40, endIndent: 16, color: kBorder),
+                stop(false)
+              ])),
+          const SizedBox(height: 14),
+          Row(children: [mode(false), const SizedBox(width: 10), mode(true)]),
+          const SizedBox(height: 15),
+          Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('${trip.minutes} min',
+                    style: heading.copyWith(fontSize: 31)),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(walk ? 'Free' : 'INR 20 · Demo',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(walk ? 'On foot' : 'Departs 8:49 AM',
+                      style: TextStyle(fontSize: 12, color: kTextMuted))
+                ])
+              ]),
+          const SizedBox(height: 12),
+          Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 4,
+              children: walk
+                  ? [step(Icons.directions_walk, trip.foot)]
+                  : [
+                      step(Icons.directions_walk, 2),
+                      step(Icons.schedule, 2),
+                      step(Icons.directions_bus_outlined, trip.ride),
+                      step(Icons.directions_walk, 2)
+                    ]),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+              onPressed: () => change(walk ? 2 : 1),
+              icon: const Icon(Icons.arrow_forward),
+              label: Text(walk ? 'Start walking' : 'View journey'))
+        ] else ...[
+          Row(children: [
+            BackButton(onPressed: () => change(0)),
+            const Expanded(child: Text('Simulated journey'))
+          ]),
+          Text(
+              phase == 3
+                  ? 'Arrived at ${places[to]}'
+                  : '${walk ? "Walk" : "Bus ${trip.bus}"} to ${places[to]}',
+              style: heading),
+          const SizedBox(height: 12),
+          if (phase != 3) ...[
+            Text(walk
+                ? 'Follow the dotted route.'
+                : phase == 1
+                    ? 'Walk 2 min to the stop. Board at 8:49 AM.'
+                    : 'Get off at ${places[to]}, then walk 2 min.'),
+            for (final i in trip.stops)
+              ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.place_outlined, color: kBlue),
+                  title: Text(places[i])),
+            TextButton.icon(
+                onPressed: () => setState(() => alert = !alert),
+                icon: Icon(alert ? Icons.check : Icons.notifications_none),
+                label: Text(alert ? 'Reminder on' : 'Remind me at arrival'))
+          ],
+          Text('Arrival ${trip.clock(trip.minutes)} · ${trip.minutes} min'),
+          const SizedBox(height: 14),
+          FilledButton(
+              onPressed: () {
+                if (phase == 2 && alert) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      behavior: SnackBarBehavior.floating,
+                      margin: const EdgeInsets.only(
+                          bottom: 120, left: 16, right: 16),
+                      content: Text('Your stop · ${places[to]}')));
+                }
+                change((phase + 1) % 4);
+              },
+              child: Text([
+                '',
+                'Simulate boarding',
+                'Simulate arrival',
+                'Plan another trip'
+              ][phase]))
+        ]
+      ]);
+  Widget diagram() => Stack(fit: StackFit.expand, children: [
+        InteractiveViewer(
+            key: mapKey,
+            transformationController: zoom,
+            maxScale: 4,
+            child: TweenAnimationBuilder<double>(
+                key: ValueKey('$from-$to-$phase-$walk'),
+                tween: Tween(
+                    begin: phase == 3 ? 1.0 : 0.0,
+                    end: phase == 3
+                        ? 1.0
+                        : phase == 2
+                            ? 0.76
+                            : 0.14),
+                duration: Duration(
+                    milliseconds: MediaQuery.disableAnimationsOf(context)
+                        ? 0
+                        : phase == 2
+                            ? 3600
+                            : 480),
+                builder: (_, v, __) =>
+                    CustomPaint(painter: CampusPainter(trip, v, night.value)))),
+        const Positioned(
+            left: 10,
+            top: 10,
+            child: Chip(
+                label: Text('VIT Vellore · Demo map',
+                    style: TextStyle(fontSize: 11)),
+                visualDensity: VisualDensity.compact)),
+        Positioned(
+            right: 10,
+            top: 10,
+            child: Material(
+                elevation: 2,
+                borderRadius: BorderRadius.circular(14),
+                child: Column(children: [
+                  for (final i in [1, -1, 0])
+                    IconButton(
+                        tooltip: i == 0
+                            ? 'Reset map'
+                            : i == 1
+                                ? 'Zoom in'
+                                : 'Zoom out',
+                        onPressed: () {
+                          final z = i == 0
+                              ? 1.0
+                              : (zoom.value.getMaxScaleOnAxis() + i * .5)
+                                  .clamp(1.0, 4.0);
+                          final size = mapKey.currentContext!.size!;
+                          zoom.value = Matrix4.identity()
+                            ..translateByDouble((1 - z) * size.width / 2,
+                                (1 - z) * size.height / 2, 0, 1)
+                            ..scaleByDouble(z, z, 1, 1);
+                        },
+                        icon: Icon(
+                            i == 0
+                                ? Icons.my_location
+                                : i == 1
+                                    ? Icons.add
+                                    : Icons.remove,
+                            size: 18),
+                        visualDensity: VisualDensity.compact)
+                ])))
+      ]);
+  @override
+  Widget build(BuildContext context) => PopScope(
+      canPop: phase == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) change(0);
+      },
+      child: Scaffold(
+          appBar: AppBar(
+              backgroundColor: kSurface,
+              titleSpacing: 14,
+              title: Row(children: [
+                Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                        color: kBlue, borderRadius: BorderRadius.circular(10)),
+                    child: Icon(Icons.directions_bus_rounded,
+                        size: 20, color: night.value ? kBg : Colors.white)),
+                const SizedBox(width: 9),
+                Flexible(
+                    child:
+                        Text('Wayline', style: heading.copyWith(fontSize: 21)))
+              ]),
+              actions: [
+                IconButton(
+                    tooltip: 'Pass',
+                    icon: const Icon(Icons.confirmation_number_outlined),
+                    onPressed: () => sheet(true)),
+                IconButton(
+                    tooltip: 'Change theme',
+                    icon: Icon(night.value
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined),
+                    onPressed: () {
+                      night.value = !night.value;
+                      setState(() {});
+                    }),
+                IconButton(
+                    tooltip: 'Campus services',
+                    icon: const Icon(Icons.account_circle_outlined),
+                    onPressed: () => sheet(false))
+              ]),
+          body: SafeArea(child: LayoutBuilder(builder: (context, box) {
+            final wide = box.maxWidth >= 820;
+            final panel = Material(
+                key: const Key("tripPanel"),
+                color: kSurface,
+                borderRadius: BorderRadius.circular(24),
+                elevation: 3,
+                shadowColor: Colors.black26,
+                child: SingleChildScrollView(
+                    controller: scroll,
+                    padding: const EdgeInsets.all(20),
+                    child: board()));
+            if (wide) {
+              return Row(children: [
+                SizedBox(
+                    width: 404,
+                    child: Padding(
+                        padding: const EdgeInsets.all(14), child: panel)),
+                Expanded(child: diagram())
+              ]);
+            }
+            return Column(children: [
+              Expanded(child: diagram()),
+              ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * .65),
+                  child: panel)
+            ]);
+          }))));
+}
+
+class CampusPainter extends CustomPainter {
+  final Trip trip;
+  final double progress;
+  final bool dark;
+  CampusPainter(this.trip, this.progress, this.dark);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = math.min(size.width / 610, size.height / 460);
+    canvas.translate(
+        size.width / 2 - 315 * scale, size.height / 2 - 312 * scale);
+    canvas.scale(scale);
+    final p = Paint()..color = tone(0xffeeeae1, 0xff253342);
+    canvas.drawPaint(p);
+    final r = math.Random(5);
+    for (int x = -24; x < 34; x++) {
+      for (int y = -10; y < 20; y++) {
+        final o = Offset(x * 55.0, y * 52.0);
+        if ((o.dx - 315).abs() > size.width / (2 * scale) + 60 ||
+            (o.dy - 312).abs() > size.height / (2 * scale) + 60) {
+          continue;
+        }
+        if (r.nextDouble() < .24) {
+          p.color = tone(0xffc2d8b4, 0xff35534a);
+          for (int i = 0; i < 5; i++) {
+            canvas.drawCircle(
+                o + Offset(r.nextDouble() * 36, r.nextDouble() * 34), 7, p);
+          }
+        } else {
+          p.color = tone(0xffdbd6cc, 0xff304254);
+          canvas.drawRRect(
+              RRect.fromRectAndRadius(o & Size(22 + r.nextDouble() * 24, 32),
+                  const Radius.circular(5)),
+              p);
+        }
+      }
+    }
+    p
+      ..color = tone(0xffffffff, 0xff455465)
+      ..strokeWidth = 20;
+    for (double x in [125, 290, 478]) {
+      canvas.drawLine(Offset(x, -1500), Offset(x, 1600), p);
+    }
+    for (double y in [172, 307, 470]) {
+      canvas.drawLine(Offset(-2000, y), Offset(2800, y), p);
+    }
+    final path = Path()
+      ..addPolygon(trip.stops.map((i) => coords[i]).toList(), false);
+    final metric = path.computeMetrics().first;
+    p
+      ..style = PaintingStyle.stroke
+      ..color = kBlue
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round;
+    if (trip.walking) {
+      for (double i = 0; i < metric.length; i += 19) {
+        canvas.drawPath(metric.extractPath(i, i + 2), p);
+      }
+    } else {
+      canvas.drawPath(path, p);
+    }
+    void label(String text, Offset center, Color color) {
+      final tp = TextPainter(
+          text: TextSpan(
+              text: text,
+              style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 19,
+                  color: color,
+                  shadows: [Shadow(color: kSurface, blurRadius: 4)])),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+      tp.dispose();
+    }
+
+    p.style = PaintingStyle.fill;
+    for (int i = 0; i < places.length; i++) {
+      final o = coords[i];
+      canvas.drawCircle(o, trip.stops.contains(i) ? 12 : 9,
+          p..color = trip.stops.contains(i) ? kBlue : kTextMuted);
+      canvas.drawCircle(o, 6, p..color = kSurface);
+      label(places[i], o + Offset(0, o.dy > 400 ? 32 : -30), kText);
+    }
+    final at = metric.getTangentForOffset(metric.length * progress)?.position ??
+        coords[trip.from];
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromCenter(center: at, width: 76, height: 40),
+            const Radius.circular(13)),
+        p..color = kText);
+    label(trip.walking ? 'Walk' : '${trip.bus}', at, kSurface);
+  }
+
+  @override
+  bool shouldRepaint(CampusPainter old) =>
+      old.progress != progress || old.trip != trip || old.dark != dark;
+}
