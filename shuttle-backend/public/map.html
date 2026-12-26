@@ -1,9 +1,21 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Immediate Theme Initializer (prevents FOUC) -->
+  <script>
+    (function(){
+      try{
+        var s = localStorage.getItem('vit_theme');
+        var d = s ? s === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if(d){ document.documentElement.classList.add('dark'); document.documentElement.setAttribute('data-theme','dark'); }
+        else{ document.documentElement.classList.remove('dark'); document.documentElement.setAttribute('data-theme','light'); }
+      }catch(e){}
+    })();
+  </script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VIT Shuttle System - Live Campus Map</title>
+  <title>Wayline · VIT Vellore</title>
   <!-- Google Fonts & Material Symbols -->
   
   
@@ -15,18 +27,6 @@
   <script src="shuttle-ui/leaflet.js"></script>
 
   <link rel="stylesheet" href="shuttle-ui/shuttle.css"><link rel="stylesheet" href="shuttle-ui/outlined.css">
-  <script>
-    // Immediate Theme Initialization (prevents flash of white in dark mode)
-    (function() {
-      const saved = localStorage.getItem('vit_theme');
-      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    })();
-
-    </script>
   <style>
     .material-symbols-outlined {
       font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
@@ -62,81 +62,10 @@
     .leaflet-marker-icon {
       overflow: visible !important;
     }
-    html {
-      scroll-behavior: smooth;
-      -webkit-font-smoothing: antialiased;
+    .leaflet-container {
+      background: #e5e7eb;
+      font-family: 'Space Grotesk', sans-serif;
     }
-    html, body {
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain;
-    }
-
-    /* ══════════════════════════════════════════════════════
-       🌙 WCAG-COMPLIANT HIGH-CONTRAST DARK MODE TOKENS
-       ══════════════════════════════════════════════════════ */
-    .dark body {
-      background-color: #0b1120 !important;
-      color: #f1f5f9 !important;
-    }
-    .dark header,
-    .dark nav {
-      background-color: rgba(15, 23, 42, 0.95) !important;
-      border-color: #334155 !important;
-    }
-    .dark .bg-white,
-    .dark .bg-white\/95,
-    .dark .bg-white\/90 {
-      background-color: #1e293b !important;
-      color: #f8fafc !important;
-      border-color: #334155 !important;
-    }
-    .dark .bg-slate-50 {
-      background-color: #0f172a !important;
-      color: #e2e8f0 !important;
-      border-color: #334155 !important;
-    }
-    .dark .bg-slate-100 {
-      background-color: #0b1120 !important;
-      color: #cbd5e1 !important;
-    }
-    .dark .bg-slate-200 {
-      background-color: #1e293b !important;
-    }
-    .dark .text-slate-900,
-    .dark .text-slate-800 {
-      color: #f8fafc !important;
-    }
-    .dark .text-slate-700,
-    .dark .text-slate-600 {
-      color: #cbd5e1 !important;
-    }
-    .dark .text-slate-500,
-    .dark .text-slate-400 {
-      color: #94a3b8 !important;
-    }
-    .dark .border-slate-200,
-    .dark .border-slate-300 {
-      border-color: #334155 !important;
-    }
-    .dark .border-slate-100 {
-      border-color: #1e293b !important;
-    }
-    .dark input {
-      background-color: #0f172a !important;
-      color: #f8fafc !important;
-      border-color: #334155 !important;
-    }
-    .dark input::placeholder {
-      color: #64748b !important;
-    }
-    /* Midnight Dark Filter for Leaflet Tiles */
-    .dark .leaflet-tile-pane {
-      filter: brightness(0.8) invert(1) contrast(1.15) hue-rotate(200deg) saturate(0.35);
-    }
-    .dark .leaflet-container {
-      background: #0f172a !important;
-    }
-
     .leaflet-control-attribution {
       font-size: 9px !important;
       background: rgba(255, 255, 255, 0.85) !important;
@@ -197,7 +126,364 @@
       z-index: 3;
     }
   </style>
-<link rel="stylesheet" href="shuttle-ui/design.css"><script src="shuttle-ui/design.js"></script></head>
+
+<style id="vit-theme">
+:root {
+  --canvas: #dfe5ea;
+  --paper: #f4f6f3;
+  --card-bg: #ffffff;
+  --card-subtle: #f8fafc;
+  --marine: #0d3b66;
+  --marine-d: #082a4a;
+  --marine-t: #e6eef6;
+  --amber: #f4a21d;
+  --amber-t: #fff3d9;
+  --amber-text: #b26f00;
+  --ink: #10243a;
+  --ink-secondary: #334155;
+  --mute: #5d6f82;
+  --line: #dbe2e8;
+  --line-strong: #cbd5e1;
+  --ok: #1a9a68;
+  --ok-t: #e4f5ed;
+  --ok-text: #0f7a51;
+  --rose: #e11d48;
+  --rose-t: #ffe4e6;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --header-border: #dbe2e8;
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --modal-bg: #ffffff;
+  --input-bg: #ffffff;
+  --search-panel-bg: rgba(255, 255, 255, 0.92);
+  --chip-bg: #ffffff;
+  --chip-border: #dbe2e8;
+  --chip-text: #334155;
+  --shadow-card: 0 1px 2px rgba(16, 36, 58, 0.05), 0 8px 24px -14px rgba(16, 36, 58, 0.18);
+  --shadow-shell: 0 30px 80px -30px rgba(8, 42, 74, 0.45);
+  --r: 16px;
+}
+
+html.dark, [data-theme="dark"] {
+  --canvas: #060a10;
+  --paper: #0b121e;
+  --card-bg: #131d2e;
+  --card-subtle: #0f1726;
+  --marine: #38bdf8;
+  --marine-d: #0284c7;
+  --marine-t: rgba(56, 189, 248, 0.16);
+  --amber: #fbbf24;
+  --amber-t: rgba(251, 191, 36, 0.18);
+  --amber-text: #fcd34d;
+  --ink: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --mute: #94a3b8;
+  --line: #223249;
+  --line-strong: #334a6b;
+  --ok: #34d399;
+  --ok-t: rgba(16, 185, 129, 0.18);
+  --ok-text: #6ee7b7;
+  --rose: #fb7185;
+  --rose-t: rgba(244, 63, 94, 0.18);
+  --header-bg: rgba(11, 18, 30, 0.94);
+  --header-border: #223249;
+  --nav-bg: rgba(11, 18, 30, 0.95);
+  --modal-bg: #131d2e;
+  --input-bg: #0b121e;
+  --search-panel-bg: rgba(14, 21, 33, 0.95);
+  --chip-bg: #162234;
+  --chip-border: #25374e;
+  --chip-text: #cbd5e1;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45), 0 10px 28px -12px rgba(0, 0, 0, 0.65);
+  --shadow-shell: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
+}
+
+html body {
+  font-family: 'Figtree', 'Space Grotesk', sans-serif !important;
+  background: var(--canvas) !important;
+  color: var(--ink) !important;
+  letter-spacing: -0.005em;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Bricolage Grotesque', 'Figtree', sans-serif !important;
+  letter-spacing: -0.025em;
+  color: var(--ink) !important;
+}
+
+body > div.max-w-md, body div.max-w-md.mx-auto {
+  background: var(--paper) !important;
+  box-shadow: var(--shadow-shell) !important;
+  transition: background-color 0.25s ease;
+}
+
+/* ══════════════════════════════════════════════════════
+   CRITICAL: UNIVERSAL WHITE & SLASH-OPACITY OVERRIDES
+   Prevents any bg-white or bg-white/90 from staying white in dark mode
+══════════════════════════════════════════════════════ */
+html.dark [class*="bg-white/"],
+html.dark [class*="bg-white"] {
+  background-color: var(--card-bg) !important;
+}
+
+html.dark [class*="bg-white/90"],
+html.dark [class*="bg-white/95"],
+html.dark [class*="bg-white/80"],
+html.dark div[class*="backdrop-blur"][class*="border-b"] {
+  background-color: var(--search-panel-bg) !important;
+  border-color: var(--line) !important;
+}
+
+html.dark [class*="bg-slate-50"],
+html.dark [class*="bg-slate-100"],
+html.dark [class*="bg-slate-200"] {
+  background-color: var(--card-subtle) !important;
+}
+
+html.dark [class*="border-slate-"] {
+  border-color: var(--line) !important;
+}
+
+/* Base Light Text & Card Styles */
+.bg-white { background-color: var(--card-bg) !important; }
+.bg-slate-50 { background-color: var(--card-subtle) !important; }
+.bg-slate-100 { background-color: var(--card-subtle) !important; }
+.text-slate-900, .text-slate-800 { color: var(--ink) !important; }
+.text-slate-700, .text-slate-600 { color: var(--ink-secondary) !important; }
+.text-slate-500, .text-slate-400 { color: var(--mute) !important; }
+.border-slate-200, .border-slate-100 { border-color: var(--line) !important; }
+
+/* Sticky Header & Search Panel */
+header.sticky {
+  background: var(--header-bg) !important;
+  backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid var(--header-border) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+header .rounded-xl.bg-sky-600, header .bg-sky-600 {
+  background: linear-gradient(145deg, #0d3b66, #082a4a) !important;
+  box-shadow: 0 6px 14px -6px rgba(13, 59, 102, 0.7) !important;
+}
+html.dark header .rounded-xl.bg-sky-600, html.dark header .bg-sky-600 {
+  background: linear-gradient(145deg, #0284c7, #0369a1) !important;
+  box-shadow: 0 6px 14px -6px rgba(2, 132, 199, 0.6) !important;
+}
+
+/* Search Header Quick Filters Container */
+div.sticky[class*="top-[53px]"],
+div[class*="top-[53px]"] {
+  background: var(--search-panel-bg) !important;
+  border-color: var(--line) !important;
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* ══════════════════════════════════════════════════════
+   FILTER CHIPS
+══════════════════════════════════════════════════════ */
+/* Unselected Chips */
+html.dark [id*="chip"]:not(.bg-sky-600),
+html.dark [id*="Chip"]:not(.bg-sky-600) {
+  background-color: var(--chip-bg) !important;
+  border-color: var(--chip-border) !important;
+  color: var(--chip-text) !important;
+}
+html.dark [id*="chip"]:not(.bg-sky-600):hover,
+html.dark [id*="Chip"]:not(.bg-sky-600):hover {
+  background-color: #1f3048 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+/* Selected Chip (All Shuttles) */
+[id*="chip"].bg-sky-600,
+[id*="Chip"].bg-sky-600 {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+}
+html.dark [id*="chip"].bg-sky-600,
+html.dark [id*="Chip"].bg-sky-600 {
+  background: linear-gradient(145deg, #0284c7, #0369a1) !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -2px rgba(56, 189, 248, 0.45) !important;
+}
+
+/* ══════════════════════════════════════════════════════
+   TELEMETRY STATUS PILL
+══════════════════════════════════════════════════════ */
+html.dark [class*="bg-sky-50/"],
+html.dark [class*="bg-sky-50"] {
+  background-color: rgba(14, 28, 44, 0.88) !important;
+  border-color: rgba(56, 189, 248, 0.25) !important;
+}
+html.dark .text-sky-800,
+html.dark .text-sky-900,
+html.dark .text-sky-700 {
+  color: #38bdf8 !important;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-600 {
+  color: #34d399 !important;
+}
+
+/* Role badge */
+html.dark #roleBadgePortal,
+html.dark #roleAvatarPill,
+html.dark [onclick*="Role"],
+html.dark [onclick*="switchTab('portal')"] {
+  background-color: rgba(56, 189, 248, 0.16) !important;
+  color: #38bdf8 !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+
+/* ══════════════════════════════════════════════════════
+   FLOATING MAP CONTROLS
+══════════════════════════════════════════════════════ */
+html.dark #mapContainer button,
+html.dark #mapContainerSPA button,
+html.dark #mapContainer div.bg-white,
+html.dark #mapContainerSPA div.bg-white {
+  background-color: #131d2e !important;
+  border-color: #24344d !important;
+  color: #cbd5e1 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5) !important;
+}
+html.dark #mapContainer button:hover,
+html.dark #mapContainerSPA button:hover {
+  background-color: #1c2b42 !important;
+  color: #38bdf8 !important;
+}
+
+/* ══════════════════════════════════════════════════════
+   BOTTOM SHEET DRAWER & CARDS
+══════════════════════════════════════════════════════ */
+html.dark section.rounded-t-3xl,
+html.dark .rounded-t-3xl {
+  background-color: #0d1522 !important;
+  border-color: #223249 !important;
+}
+html.dark section.rounded-t-3xl .bg-slate-50,
+html.dark section.rounded-t-3xl .bg-sky-50 {
+  background-color: #151f30 !important;
+  border-color: #24344d !important;
+}
+
+/* Navigation Bar */
+nav.fixed, nav[class*="bottom-0"], div.fixed.bottom-0 {
+  background: var(--nav-bg) !important;
+  backdrop-filter: blur(16px) saturate(1.4);
+  border-top: 1px solid var(--line) !important;
+  box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+nav.fixed button.text-sky-600, nav.fixed button.text-sky-700, nav.fixed .text-sky-600 {
+  color: var(--marine) !important;
+}
+
+/* Buttons */
+button.bg-sky-600, a.bg-sky-600, button.bg-slate-900 {
+  border-radius: 14px !important;
+  font-weight: 700;
+  box-shadow: 0 10px 20px -10px rgba(13, 59, 102, 0.7);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
+}
+button.bg-slate-900 {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+}
+html.dark button.bg-slate-900 {
+  background: #f8fafc !important;
+  color: #0b121e !important;
+}
+
+/* Form Controls */
+input, textarea, select {
+  font-family: inherit !important;
+  border-radius: 12px !important;
+  border: 1.5px solid var(--line) !important;
+  background: var(--input-bg) !important;
+  color: var(--ink) !important;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.25s;
+}
+input:focus, textarea:focus, select:focus {
+  outline: none !important;
+  border-color: var(--marine) !important;
+  box-shadow: 0 0 0 4px var(--marine-t) !important;
+}
+
+/* Modals */
+.fixed.inset-0 .bg-white, .fixed.inset-0 .rounded-3xl, .fixed.inset-0 .rounded-t-3xl, .fixed.inset-0 .rounded-2xl.shadow-2xl {
+  background: var(--modal-bg) !important;
+  border-color: var(--line) !important;
+}
+
+/* Leaflet Map in Dark Mode */
+html.dark .leaflet-tile {
+  filter: brightness(0.68) invert(1) contrast(2.4) hue-rotate(200deg) saturate(0.35);
+}
+html.dark .leaflet-container {
+  background: #090e17 !important;
+}
+html.dark .leaflet-bar a {
+  background: #131d2e !important;
+  color: #38bdf8 !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+html.dark .leaflet-bar a:hover {
+  background: #1e2c44 !important;
+}
+html.dark .leaflet-popup-content-wrapper, html.dark .leaflet-popup-tip {
+  background: #131d2e !important;
+  color: #f8fafc !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Material Symbols & Toast */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+#appToast {
+  background: var(--marine-d) !important;
+  border-radius: 14px !important;
+  color: #ffffff !important;
+}
+
+#fx-intro{position:fixed;inset:0;z-index:99999;background:radial-gradient(120% 90% at 50% 40%,#0f4a7d,#082a4a 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;transition:opacity .6s ease,transform .6s ease;font-family:'Figtree',sans-serif}
+#fx-intro.out{opacity:0;transform:scale(1.06);pointer-events:none}
+#fx-intro svg{width:168px;height:168px;overflow:visible}
+#fx-intro .ring{fill:none;stroke:rgba(255,255,255,.55);stroke-width:2;stroke-linecap:round;stroke-dasharray:440;stroke-dashoffset:440;transform:rotate(-90deg);transform-origin:50% 50%;animation:fxring 1s cubic-bezier(.65,0,.35,1) .1s forwards,fxamber .3s ease 1.25s forwards}
+#fx-intro .bus{transform-origin:50% 60%;opacity:0;animation:fxbus .55s cubic-bezier(.34,1.56,.64,1) .35s forwards}
+#fx-intro .wheel{transform-box:fill-box;transform-origin:center;opacity:0;animation:fxwheel .6s cubic-bezier(.3,1.6,.5,1) .9s forwards}
+#fx-intro .glow{fill:#f4a21d;opacity:0;transform-origin:50% 50%;animation:fxglow .9s ease-out 1.25s}
+#fx-intro .word{display:flex;gap:1px;margin-top:26px;font:700 2.1rem 'Bricolage Grotesque',sans-serif;letter-spacing:-.03em}
+#fx-intro .word span{opacity:0;transform:translateY(16px);animation:fxrise .5s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(1.3s + var(--i)*.045s)}
+#fx-intro .word span.hl{color:#f4a21d}
+#fx-intro .tag{margin-top:8px;font-size:.85rem;color:#b8cde0;opacity:0;animation:fxrise .5s ease 2s forwards}
+@keyframes fxring{to{stroke-dashoffset:0}}
+@keyframes fxamber{to{stroke:#f4a21d;stroke-width:3}}
+@keyframes fxbus{from{opacity:0;transform:scale(.6) translateX(-26px)}to{opacity:1;transform:none}}
+@keyframes fxwheel{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+@keyframes fxglow{0%{opacity:.55;transform:scale(.4)}100%{opacity:0;transform:scale(2.3)}}
+@keyframes fxrise{to{opacity:1;transform:none}}
+to{background-position:-120% 0}}
+}
+.fixed.inset-0:not(.hidden)>*{animation:fxmodal .32s cubic-bezier(.2,.9,.25,1.05)}
+.fixed.inset-0:not(.hidden){animation:fxfade .25s ease}
+[id^="tab-"]:not(.hidden){animation:fxfade .35s ease}
+#appToast:not(.hidden){animation:fxtoast .4s cubic-bezier(.2,1.2,.3,1)}
+nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
+.fx-in{animation:fxrise2 .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d)*70ms)}
+@keyframes fxmodal{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes fxfade{from{opacity:0}to{opacity:1}}
+@keyframes fxtoast{from{opacity:0;transform:translate(-50%,-16px) scale(.94)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes fxbounce{40%{transform:translateY(-5px) scale(1.15)}}
+@keyframes fxrise2{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#fx-intro{display:none}}
+</style>
+<link rel="stylesheet" href="wayline-ui/theme.css"><script src="wayline-ui/shared.js"></script></head>
 <body data-page="map" class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen pb-20 select-none">
   <!-- Top App Bar -->
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-2.5 flex items-center justify-between max-w-md mx-auto">
@@ -206,7 +492,7 @@
         <span class="material-symbols-outlined text-lg">directions_bus</span>
       </a>
       <div>
-        <h1 class="text-sm font-bold text-slate-900 leading-tight">VIT Shuttle</h1>
+        <h1 class="text-sm font-bold text-slate-900 leading-tight">Wayline</h1>
         <div class="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
           Vellore Campus • <span id="activeCount">3 Shuttles Active</span>
@@ -214,11 +500,6 @@
       </div>
     </div>
     <div class="flex items-center gap-1.5">
-      <!-- Dark / Light Theme Toggle -->
-      <button onclick="toggleTheme()" class="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-amber-400 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95" aria-label="Toggle Theme" title="Toggle Dark/Light Mode">
-        <span class="material-symbols-outlined text-base dark:hidden">dark_mode</span>
-        <span class="material-symbols-outlined text-base hidden dark:inline">light_mode</span>
-      </button>
       <button id="themeToggleBtn" onclick="toggleTheme()" class="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
         <span class="material-symbols-outlined text-base" id="themeToggleIcon">dark_mode</span>
       </button>
@@ -266,41 +547,10 @@
   <div id="mapContainer" class="relative max-w-md mx-auto h-[380px] bg-slate-200 overflow-hidden border-b border-slate-200">
     <div id="map" class="w-full h-full z-0"></div>
 
-    <!-- Active Turn-by-Turn Road Walking Navigation Overlay -->
-    <div id="roadNavBanner" class="hidden absolute top-3 left-3 right-16 z-30 bg-slate-900/95 text-white p-3 rounded-2xl border border-emerald-500/50 shadow-2xl backdrop-blur-md transition-all">
-      <div class="flex items-start justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-xl">directions_walk</span>
-          </div>
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500 text-slate-950 uppercase">ROAD ROUTE</span>
-              <p id="roadNavDestTitle" class="text-xs font-bold text-white truncate">SJT (Silver Jubilee Tower)</p>
-            </div>
-            <p id="roadNavMetrics" class="text-[11px] text-emerald-400 font-mono font-semibold">199m by road • ~2.5 mins walk</p>
-          </div>
-        </div>
-        <button onclick="clearRoadWalkingRoute()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0 transition" aria-label="End Walking Navigation">
-          <span class="material-symbols-outlined text-sm">close</span>
-        </button>
-      </div>
-      <div class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
-        <span id="roadNavStepText" class="text-slate-300 flex items-center gap-1 truncate">
-          <span class="material-symbols-outlined text-sm text-emerald-400">turn_right</span>
-          <span>Follow campus road towards stop</span>
-        </span>
-        <span id="roadComparisonBadge" class="text-[10px] text-amber-300 font-mono shrink-0">By Road</span>
-      </div>
-    </div>
-
     <!-- Floating Map Controls -->
     <div class="absolute right-3 top-3 flex flex-col gap-2 z-20">
       <button onclick="focusUserLocation()" title="My Current Location" class="w-8 h-8 rounded-lg bg-white shadow-md border border-slate-200 text-sky-600 flex items-center justify-center hover:bg-sky-50 active:scale-95 transition">
         <span class="material-symbols-outlined text-lg">my_location</span>
-      </button>
-      <button onclick="navigateToClosestStopByRoad()" title="Navigate to Closest Bus Stop by Road" class="w-8 h-8 rounded-lg bg-emerald-600 shadow-md border border-emerald-500 text-white flex items-center justify-center hover:bg-emerald-700 active:scale-95 transition">
-        <span class="material-symbols-outlined text-lg">directions_walk</span>
       </button>
       <div class="bg-white rounded-lg shadow-md border border-slate-200 flex flex-col">
         <button onclick="zoomMap(1)" title="Zoom In" class="w-8 h-8 flex items-center justify-center text-slate-700 border-b border-slate-100 hover:bg-slate-50 font-bold active:scale-95 transition">+</button>
@@ -394,9 +644,9 @@
 
     <!-- Dual Action Buttons -->
     <div class="grid grid-cols-2 gap-2 pt-1">
-      <button id="navClosestStopBtn" onclick="navigateToClosestStopByRoad()" class="py-2.5 px-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 font-bold text-xs text-emerald-950 flex items-center justify-center gap-1.5 transition active:scale-95 shadow-sm">
-        <span class="material-symbols-outlined text-base text-emerald-600">directions_walk</span>
-        <span id="closestStopBtnLabel">Closest Stop (By Road)</span>
+      <button onclick="walkToSjt()" class="py-2.5 px-3 rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-800 flex items-center justify-center gap-1.5 hover:bg-slate-50 transition active:scale-95">
+        <span class="material-symbols-outlined text-base">directions_walk</span>
+        Walk to SJT (1.5 min)
       </button>
       <button onclick="toggleQRModal()" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20 transition active:scale-95">
         <span class="material-symbols-outlined text-base">qr_code_scanner</span>
@@ -441,7 +691,7 @@
         <span class="material-symbols-outlined text-2xl">qr_code_2</span>
       </div>
       <div>
-        <h3 class="text-base font-bold text-slate-900">Student Transit Boarding QR</h3>
+        <h3 class="text-base font-bold text-slate-900">Student Transit Boarding QR</h3><p data-trip class="tripSummary">Demo pass</p>
         <p class="text-xs text-slate-500">Demo only · Not valid for boarding</p>
       </div>
       <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center justify-center">
@@ -692,7 +942,8 @@
       const m = L.marker([s.lat, s.lng], { icon: stopIcon }).addTo(map);
       m.on('click', () => {
         document.getElementById('searchInput').value = s.name;
-        navigateToSpecificStopByRoad(s.name);
+        showToast(`Selected stop: ${s.name}`);
+        map.flyTo([s.lat, s.lng], 17.5, { animate: true });
       });
     });
 
@@ -769,46 +1020,18 @@
       shuttleMarkers[id] = L.marker([p.lat, p.lng], { icon: icon, zIndexOffset: 1000 }).addTo(map);
     });
 
-    // ══════════════════════════════════════════════════════
-    // 🚀 120HZ SUB-PIXEL FLOATING POINT LEAFLET COMPOSITOR
-    // Removes Leaflet's built-in .round() pixel quantization to enable
-    // continuous sub-pixel hardware floating-point GPU interpolation
-    // ══════════════════════════════════════════════════════
-    
-
-    // 120Hz rAF Motion Trackers with calibrated fluid speeds
-    const shuttleMotionTrackers = {
-      '101': { coords: routesData['101'].coords, segmentIdx: 0, progress: 0, baseSpeed: 0.00035 },
-      '102': { coords: routesData['102'].coords, segmentIdx: 0, progress: 0, baseSpeed: 0.00028 },
-      '201': { coords: routesData['201'].coords, segmentIdx: 0, progress: 0, baseSpeed: 0.00042 }
-    };
-
-    let lastAnimTimestamp = performance.now();
-    function step120HzMotion(currentTimestamp) {
-      const delta = Math.min(50, currentTimestamp - lastAnimTimestamp);
-      lastAnimTimestamp = currentTimestamp;
-
-      Object.keys(shuttleMotionTrackers).forEach(id => {
-        const tracker = shuttleMotionTrackers[id];
-        const marker = shuttleMarkers[id];
-        if (!marker || !tracker.coords || tracker.coords.length < 2) return;
-
-        tracker.progress += tracker.baseSpeed * delta;
-        while (tracker.progress >= 1.0) {
-          tracker.progress -= 1.0;
-          tracker.segmentIdx = (tracker.segmentIdx + 1) % (tracker.coords.length - 1);
-        }
-
-        const p0 = tracker.coords[tracker.segmentIdx];
-        const p1 = tracker.coords[tracker.segmentIdx + 1];
-        const curLat = p0[0] + (p1[0] - p0[0]) * tracker.progress;
-        const curLng = p0[1] + (p1[1] - p0[1]) * tracker.progress;
-        marker.setLatLng([curLat, curLng]);
-      });
-
-      requestAnimationFrame(step120HzMotion);
-    }
-    requestAnimationFrame(step120HzMotion);
+    let simStep = 0;
+    setInterval(() => {
+      simStep = (simStep + 1) % 100;
+      const progress = (simStep % 20) / 20;
+      const start = [12.970500, 79.159200];
+      const end = [12.971847, 79.163585];
+      const curLat = start[0] + (end[0] - start[0]) * progress;
+      const curLng = start[1] + (end[1] - start[1]) * progress;
+      if (shuttleMarkers['101']) {
+        shuttleMarkers['101'].setLatLng([curLat, curLng]);
+      }
+    }, 2000);
 
     function setShuttleFilter(id) {
       const chips = {
@@ -831,6 +1054,11 @@
 
       chips[id].className = 'px-3 py-1 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap transition active:scale-95';
       currentShuttle = id;
+      const back=new URLSearchParams(location.search);
+      if(back.get('route')!==id){back.delete('from');back.delete('to')}
+      back.set('route',id);
+      document.querySelectorAll('a[href*="portal.html"]').forEach(n=>n.href='portal.html?'+back);
+      document.querySelectorAll('[data-trip]').forEach(n=>n.textContent='Bus '+id);
       const profile = busProfiles[id];
       if (!profile) return;
 
@@ -878,224 +1106,9 @@
       }
     }
 
-    // ══════════════════════════════════════════════════════
-    // 🚶 CAMPUS ROAD-BASED WALKING NAVIGATION ENGINE
-    // Calculates distance by road/pedestrian network and NOT direct straight line
-    // ══════════════════════════════════════════════════════
-    let activeWalkingPolyline = null;
-    let activeWalkingMarker = null;
-
-    function calculateDirectDistanceMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371e3;
-      const φ1 = lat1 * Math.PI / 180;
-      const φ2 = lat2 * Math.PI / 180;
-      const Δφ = (lat2 - lat1) * Math.PI / 180;
-      const Δλ = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-                Math.cos(φ1) * Math.cos(φ2) *
-                Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-    }
-
-    const campusRoadWaypoints = [
-      { id: 'gate1', lat: 12.968634, lng: 79.156367, name: 'Main Gate 1' },
-      { id: 'lh', lat: 12.968256, lng: 79.159605, name: 'Ladies Hostels' },
-      { id: 'mb', lat: 12.969800, lng: 79.157800, name: 'Main Building' },
-      { id: 'tt', lat: 12.970500, lng: 79.159200, name: 'Tech Tower' },
-      { id: 'smv', lat: 12.971200, lng: 79.161500, name: 'SMV Road' },
-      { id: 'sjt', lat: 12.971847, lng: 79.163585, name: 'SJT Portico' },
-      { id: 'mh_corridor', lat: 12.973066, lng: 79.163866, name: 'MH Circle' },
-      { id: 'mh_qp', lat: 12.973810, lng: 79.164065, name: "Men's Hostels Q/P" },
-      { id: 'gandhi', lat: 12.972703, lng: 79.167738, name: 'Gandhi Block' }
-    ];
-
-    async function fetchRoadRouteOSRM(origin, destination) {
-      const url = `https://router.project-osrm.org/route/v1/foot/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson&steps=true`;
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2800);
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
-          const route = data.routes[0];
-          const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
-          let stepText = 'Follow campus roads directly to stop';
-          if (route.legs && route.legs[0] && route.legs[0].steps && route.legs[0].steps.length > 0) {
-            const steps = route.legs[0].steps;
-            const valid = steps.find(st => st.name && st.name.trim().length > 0);
-            if (valid) stepText = `Follow ${valid.name} towards stop`;
-          }
-          return {
-            distance: Math.round(route.distance),
-            duration: Math.round(route.duration),
-            coordinates: latLngs,
-            stepText: stepText,
-            isOnlineOSRM: true
-          };
-        }
-      } catch (err) {
-        console.warn('[Road Routing OSRM Fallback]', err.message);
-      }
-      return null;
-    }
-
-    function calculateCampusRoadFallback(origin, destination) {
-      const roadCoords = [[origin.lat, origin.lng]];
-      let direct = calculateDirectDistanceMeters(origin.lat, origin.lng, destination.lat, destination.lng);
-      let estimatedRoadDist = Math.round(direct * 1.35);
-
-      const sortedByOrigin = [...campusRoadWaypoints].sort((a,b) => 
-        calculateDirectDistanceMeters(origin.lat, origin.lng, a.lat, a.lng) - 
-        calculateDirectDistanceMeters(origin.lat, origin.lng, b.lat, b.lng)
-      );
-      const sortedByDest = [...campusRoadWaypoints].sort((a,b) => 
-        calculateDirectDistanceMeters(destination.lat, destination.lng, a.lat, a.lng) - 
-        calculateDirectDistanceMeters(destination.lat, destination.lng, b.lat, b.lng)
-      );
-
-      const wp1 = sortedByOrigin[0];
-      const wp2 = sortedByDest[0];
-
-      if (wp1 && (wp1.lat !== origin.lat || wp1.lng !== origin.lng)) roadCoords.push([wp1.lat, wp1.lng]);
-      if (wp2 && wp2.id !== wp1.id) roadCoords.push([wp2.lat, wp2.lng]);
-      roadCoords.push([destination.lat, destination.lng]);
-
-      let roadSum = 0;
-      for (let i = 0; i < roadCoords.length - 1; i++) {
-        roadSum += calculateDirectDistanceMeters(roadCoords[i][0], roadCoords[i][1], roadCoords[i+1][0], roadCoords[i+1][1]);
-      }
-      estimatedRoadDist = Math.max(estimatedRoadDist, roadSum);
-
-      return {
-        distance: estimatedRoadDist,
-        duration: Math.round(estimatedRoadDist / 1.3),
-        coordinates: roadCoords,
-        stepText: `Follow pedestrian road corridor via ${wp1 ? wp1.name : 'Campus Avenue'}`,
-        isOnlineOSRM: false
-      };
-    }
-
-    async function getRoadRoute(origin, destination) {
-      const osrmRoute = await fetchRoadRouteOSRM(origin, destination);
-      if (osrmRoute) return osrmRoute;
-      return calculateCampusRoadFallback(origin, destination);
-    }
-
-    async function findClosestStopByRoad() {
-      const user = userLocation || { lat: 12.971420, lng: 79.163200 };
-      showToast('🔍 Calculating road distances to all campus stops...');
-
-      const stopEvaluations = await Promise.all(
-        stops.map(async stop => {
-          const direct = calculateDirectDistanceMeters(user.lat, user.lng, stop.lat, stop.lng);
-          const road = await getRoadRoute(user, stop);
-          return {
-            stop: stop,
-            directDistance: direct,
-            roadDistance: road.distance,
-            duration: road.duration,
-            route: road
-          };
-        })
-      );
-
-      stopEvaluations.sort((a, b) => a.roadDistance - b.roadDistance);
-      return stopEvaluations[0];
-    }
-
-    async function navigateToClosestStopByRoad() {
-      const closest = await findClosestStopByRoad();
-      if (!closest) {
-        showToast('Unable to calculate road route.');
-        return;
-      }
-      renderRoadWalkingRoute(closest);
-    }
-
-    async function navigateToSpecificStopByRoad(stopName) {
-      const stop = stops.find(s => s.name === stopName) || stops[0];
-      const user = userLocation || { lat: 12.971420, lng: 79.163200 };
-      const direct = calculateDirectDistanceMeters(user.lat, user.lng, stop.lat, stop.lng);
-      const road = await getRoadRoute(user, stop);
-      renderRoadWalkingRoute({
-        stop: stop,
-        directDistance: direct,
-        roadDistance: road.distance,
-        duration: road.duration,
-        route: road
-      });
-    }
-
-    function renderRoadWalkingRoute(result) {
-      if (!map) return;
-      clearRoadWalkingRoute();
-
-      const user = userLocation || { lat: 12.971420, lng: 79.163200 };
-      const stop = result.stop;
-      const roadCoords = result.route.coordinates;
-
-      activeWalkingPolyline = L.featureGroup([
-        L.polyline(roadCoords, { color: '#064e3b', weight: 7, opacity: 0.65 }),
-        L.polyline(roadCoords, { color: '#10b981', weight: 4, opacity: 0.95, dashArray: '6, 8' })
-      ]).addTo(map);
-
-      const destBeaconIcon = L.divIcon({
-        className: '',
-        html: `
-          <div style="transform:translate(-50%, -50%); position:relative; display:flex; align-items:center; justify-content:center;">
-            <div style="position:absolute; width:48px; height:48px; border-radius:50%; background:rgba(16,185,129,0.35); animation:radar-pulse 1.8s infinite;"></div>
-            <div style="width:26px; height:26px; border-radius:50%; background:#10b981; border:3px solid white; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold; box-shadow:0 3px 8px rgba(0,0,0,0.3);">
-              🎯
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
-      });
-      activeWalkingMarker = L.marker([stop.lat, stop.lng], { icon: destBeaconIcon, zIndexOffset: 2500 }).addTo(map);
-
-      const allPoints = [[user.lat, user.lng], [stop.lat, stop.lng], ...roadCoords];
-      map.fitBounds(L.latLngBounds(allPoints), { padding: [50, 50], maxZoom: 18 });
-
-      const banner = document.getElementById('roadNavBanner');
-      const destTitle = document.getElementById('roadNavDestTitle');
-      const metrics = document.getElementById('roadNavMetrics');
-      const stepText = document.getElementById('roadNavStepText');
-      const compBadge = document.getElementById('roadComparisonBadge');
-
-      const mins = Math.max(1, Math.round(result.duration / 60));
-      const ratio = (result.roadDistance / Math.max(1, result.directDistance)).toFixed(1);
-
-      if (destTitle) destTitle.textContent = stop.name;
-      if (metrics) metrics.textContent = `${result.roadDistance}m by road • ~${mins} min walk`;
-      if (stepText) stepText.innerHTML = `<span class="material-symbols-outlined text-sm text-emerald-400">directions_walk</span> <span>${result.route.stepText}</span>`;
-      if (compBadge) compBadge.textContent = `${ratio}x road vs straight-line (${result.directDistance}m direct)`;
-      if (banner) banner.classList.remove('hidden');
-
-      const btnLabel = document.getElementById('closestStopBtnLabel');
-      if (btnLabel) btnLabel.textContent = `Walking: ${stop.name.split('(')[0].trim()} (${result.roadDistance}m)`;
-
-      showToast(`🚶 Navigating to ${stop.name}: ${result.roadDistance}m by road (~${mins}m walk)`);
-    }
-
-    function clearRoadWalkingRoute() {
-      if (activeWalkingPolyline && map) {
-        map.removeLayer(activeWalkingPolyline);
-        activeWalkingPolyline = null;
-      }
-      if (activeWalkingMarker && map) {
-        map.removeLayer(activeWalkingMarker);
-        activeWalkingMarker = null;
-      }
-      const banner = document.getElementById('roadNavBanner');
-      if (banner) banner.classList.add('hidden');
-      const btnLabel = document.getElementById('closestStopBtnLabel');
-      if (btnLabel) btnLabel.textContent = 'Closest Stop (By Road)';
-    }
-
     function walkToSjt() {
-      navigateToSpecificStopByRoad("SJT (Silver Jubilee Tower)");
+      map.flyTo([12.971847, 79.163585], 17.8, { animate: true });
+      showToast('Turn left past TT portico. SJT is ~120m away (1.5 min walk).');
     }
 
     function toggleQRModal() {
@@ -1128,16 +1141,65 @@
       document.getElementById('toast').classList.add('hidden');
     }
 
-    function toggleTheme() {
-      const isDark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem('vit_theme', isDark ? 'dark' : 'light');
-      showToast(isDark ? '🌙 Switched to Dark Mode' : '☀️ Switched to Light Mode');
-    }
-
     window.addEventListener('DOMContentLoaded', () => {
       initUserGeolocation();
     });
   </script>
+<script>(function(){
+var I=document.getElementById('fx-intro');
+if(I){var seen=0;try{seen=sessionStorage.getItem('fxSeen')}catch(e){}
+var w=I.querySelector('.word');'VIT Shuttle'.split('').forEach(function(ch,i){var s=document.createElement('span');s.style.setProperty('--i',i);s.textContent=ch===' '?'\u00a0':ch;if(i<3)s.className='hl';w.appendChild(s)});
+function end(){I.classList.add('out');setTimeout(function(){I.remove()},650);try{sessionStorage.setItem('fxSeen','1')}catch(e){}stagger()}
+if(seen){I.remove()}else{setTimeout(function(){if(navigator.vibrate)navigator.vibrate(15)},1250);var t=setTimeout(end,2900);I.onclick=function(){clearTimeout(t);end()}}}
+function stagger(){var n=0;document.querySelectorAll('main section,main>div>button,main .rounded-2xl.border').forEach(function(e){if(e.closest('.fixed'))return;e.style.setProperty('--d',n++);e.classList.add('fx-in')})}
+if(!I||!I.isConnected)stagger();
+})();
+</script>
+<script>
+
+  // ══════════════════════════════════════════════════════
+  // 🌓 THEME CONTROLLER (Dark / Light Theme)
+  // ══════════════════════════════════════════════════════
+  function initTheme() {
+    try {
+      var s = localStorage.getItem('vit_theme');
+      var isDark = s ? s === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      applyTheme(isDark);
+    } catch(e) {}
+  }
+
+  function applyTheme(isDark) {
+    try {
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('vit_theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', 'light');
+        localStorage.setItem('vit_theme', 'light');
+      }
+      document.querySelectorAll('#themeToggleIcon, .theme-toggle-icon').forEach(function(el) {
+        el.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+      document.querySelectorAll('#themeToggleBtn, .theme-toggle-btn').forEach(function(btn) {
+        btn.setAttribute('title', isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme');
+      });
+    } catch(e) {}
+  }
+
+  function toggleTheme() {
+    var isDark = document.documentElement.classList.contains('dark');
+    applyTheme(!isDark);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTheme);
+  } else {
+    initTheme();
+  }
+
+</script>
 <script>window.addEventListener('load',()=>{
  const id=new URLSearchParams(location.search).get('route');
  if(['101','102','201'].includes(id)) setShuttleFilter(id);

@@ -150,10 +150,12 @@ const server = http.createServer(async (req, res) => {
         return;
     }
 
-    // Serve bundled UI assets under /shuttle-ui/*
-    if (req.method === 'GET' && parsedUrl.startsWith('/shuttle-ui/')) {
-        const publicUiDir = path.resolve(__dirname, 'public', 'shuttle-ui');
-        const relPath = parsedUrl.slice('/shuttle-ui/'.length);
+    // Serve bundled UI assets under /shuttle-ui/* and /wayline-ui/*
+    const assetPrefix = ['/shuttle-ui/', '/wayline-ui/'].find((p) => parsedUrl.startsWith(p));
+    if (req.method === 'GET' && assetPrefix) {
+        const dirName = assetPrefix.slice(1, -1);
+        const publicUiDir = path.resolve(__dirname, 'public', dirName);
+        const relPath = parsedUrl.slice(assetPrefix.length);
         const targetPath = path.resolve(publicUiDir, relPath);
         if (!targetPath.startsWith(publicUiDir + path.sep)) {
             res.writeHead(403, { 'Content-Type': 'text/plain' });

@@ -1,150 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta name="description" content="VIT Shuttle Tracking & Campus Transit Platform - Live GPS, Routes, Passes, and Fleet Telemetry for Vellore Campus" />
-  <title>VIT Shuttle System - Campus Transit &amp; Operations Hub</title>
+  <!-- Immediate Theme Initializer (prevents FOUC) -->
+  <script>
+    (function(){
+      try{
+        var s = localStorage.getItem('vit_theme');
+        var d = s ? s === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if(d){ document.documentElement.classList.add('dark'); document.documentElement.setAttribute('data-theme','dark'); }
+        else{ document.documentElement.classList.remove('dark'); document.documentElement.setAttribute('data-theme','light'); }
+      }catch(e){}
+    })();
+  </script>
 
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Wayline · VIT Vellore</title>
   <!-- Google Fonts & Material Symbols -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  
+  
+  
+  <link rel="stylesheet" href="shuttle-ui/outlined.css" />
   
   <!-- Leaflet CSS & JS for Google Maps Tile Layer -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="shuttle-ui/leaflet.css" />
+  <script src="shuttle-ui/leaflet.js"></script>
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    // Immediate Theme Initialization (prevents flash of white in dark mode)
-    (function() {
-      const saved = localStorage.getItem('vit_theme');
-      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    })();
-
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Space Grotesk"', 'sans-serif'],
-          },
-          screens: {
-            'xs': '380px',
-            'sm': '640px',
-            'md': '768px',
-            'lg': '1024px',
-            'xl': '1280px',
-            '2xl': '1536px',
-          },
-          colors: {
-            transit: {
-              blue: '#0284c7',
-              dark: '#0369a1',
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <link rel="stylesheet" href="shuttle-ui/shuttle.css">
   <style>
-    /* ══════════════════════════════════════════════════════
-       🎨 PHASE 1: SHARED RESPONSIVE DESIGN SYSTEM TOKENS
-       ══════════════════════════════════════════════════════ */
-    :root {
-      /* Brand & Persona Color Tokens */
-      --color-primary: #0284c7;
-      --color-primary-dark: #0369a1;
-      --color-primary-light: #e0f2fe;
-      --color-faculty: #059669;
-      --color-faculty-light: #ecfdf5;
-      --color-driver: #b45309;
-      --color-driver-light: #fef3c7;
-      --color-admin: #be123c;
-      --color-admin-light: #fff1f2;
-      
-      --color-surface-bg: #f8fafc;
-      --color-surface-card: #ffffff;
-      --color-text-main: #0f172a;
-      --color-text-muted: #475569;
-      --color-border: #e2e8f0;
-
-      /* Fluid Responsive Typography Scale (WCAG minimums preserved) */
-      --font-fluid-xs: clamp(0.6875rem, 0.65rem + 0.2vw, 0.75rem);
-      --font-fluid-sm: clamp(0.78rem, 0.74rem + 0.25vw, 0.875rem);
-      --font-fluid-base: clamp(0.9rem, 0.85rem + 0.3vw, 1rem);
-      --font-fluid-lg: clamp(1.05rem, 0.98rem + 0.4vw, 1.25rem);
-      --font-fluid-xl: clamp(1.2rem, 1.1rem + 0.6vw, 1.5rem);
-
-      /* Responsive Spacing Tokens */
-      --space-xs: clamp(0.25rem, 0.2rem + 0.25vw, 0.375rem);
-      --space-sm: clamp(0.5rem, 0.4rem + 0.4vw, 0.75rem);
-      --space-md: clamp(0.75rem, 0.65rem + 0.5vw, 1rem);
-      --space-lg: clamp(1rem, 0.85rem + 0.75vw, 1.5rem);
-      --space-xl: clamp(1.5rem, 1.25rem + 1vw, 2.25rem);
-
-      /* Safe Area Insets for Modern Mobile Edge-to-Edge Displays */
-      --safe-top: env(safe-area-inset-top, 0px);
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
-      --safe-left: env(safe-area-inset-left, 0px);
-      --safe-right: env(safe-area-inset-right, 0px);
-
-      /* Elevation Shadows */
-      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-      --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-      --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-
-      /* Border Radii */
-      --radius-sm: 0.375rem;
-      --radius-md: 0.5rem;
-      --radius-lg: 0.75rem;
-      --radius-xl: 1rem;
-      --radius-2xl: 1.5rem;
-      --radius-full: 9999px;
-
-      /* Touch Target Minimum (WCAG 2.1 AA) */
-      --touch-target-min: 44px;
-    }
-
-    /* WCAG 2.1 AA Focus-Visible High-Contrast Indicators */
-    :focus-visible {
-      outline: 2.5px solid #0284c7 !important;
-      outline-offset: 2px !important;
-    }
-
-    /* Screen Reader Only Utility */
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border-width: 0;
-    }
-
-    /* Reduced Motion Accessibility Mode */
-    @media (prefers-reduced-motion: reduce) {
-      *, ::before, ::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-      }
-      .user-puck-radar, .pulse-radar, .animate-pulse, .animate-ping, .animate-spin {
-        animation: none !important;
-      }
-    }
-
     .material-symbols-outlined {
       font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
     }
@@ -163,7 +46,11 @@
       scrollbar-width: none;
     }
 
-    /* Critical Leaflet Circle geometry fix */
+    /* ══════════════════════════════════════════════════════
+       🎨 CRITICAL TAILWIND + LEAFLET CIRCLE FIX
+       Prevents Tailwind max-width:100% on svg/img from
+       distorting Leaflet circles into squished ovals
+    ══════════════════════════════════════════════════════ */
     .leaflet-pane svg {
       max-width: none !important;
       max-height: none !important;
@@ -186,7 +73,9 @@
       border-radius: 4px;
     }
 
-    /* Accurate Location Puck */
+    /* ══════════════════════════════════════════════════════
+       📍 TRUE GEOMETRIC CIRCLE CURRENT LOCATION PUCK
+    ══════════════════════════════════════════════════════ */
     .user-puck-wrap {
       width: 20px;
       height: 20px;
@@ -236,723 +125,667 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.3);
       z-index: 3;
     }
-
-    /* Fluid Utilities */
-    .touch-target {
-      min-height: var(--touch-target-min);
-      min-width: var(--touch-target-min);
-    }
-
-    /* ══════════════════════════════════════════════════════
-       🌓 DARK MODE / LIGHT MODE DESIGN SYSTEM
-       ══════════════════════════════════════════════════════ */
-    html {
-      scroll-behavior: smooth;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      transition: background-color 0.25s ease, color 0.25s ease;
-    }
-    html, body {
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain;
-    }
-
-    .dark body {
-      background-color: #0b1120 !important;
-      color: #f1f5f9 !important;
-    }
-    .dark header,
-    .dark nav {
-      background-color: rgba(15, 23, 42, 0.95) !important;
-      border-color: #334155 !important;
-    }
-    .dark .bg-white {
-      background-color: #1e293b !important;
-      color: #f8fafc !important;
-      border-color: #334155 !important;
-    }
-    .dark .bg-slate-50 {
-      background-color: #0f172a !important;
-      color: #e2e8f0 !important;
-      border-color: #334155 !important;
-    }
-    .dark .bg-slate-100 {
-      background-color: #0b1120 !important;
-      color: #cbd5e1 !important;
-    }
-    .dark .bg-slate-200 {
-      background-color: #1e293b !important;
-    }
-    .dark .text-slate-900,
-    .dark .text-slate-800 {
-      color: #f8fafc !important;
-    }
-    .dark .text-slate-700,
-    .dark .text-slate-600 {
-      color: #cbd5e1 !important;
-    }
-    .dark .text-slate-500,
-    .dark .text-slate-400 {
-      color: #94a3b8 !important;
-    }
-    .dark .border-slate-200,
-    .dark .border-slate-300 {
-      border-color: #334155 !important;
-    }
-    .dark .border-slate-100 {
-      border-color: #1e293b !important;
-    }
-    .dark input {
-      background-color: #0f172a !important;
-      color: #f8fafc !important;
-      border-color: #334155 !important;
-    }
-    .dark input::placeholder {
-      color: #64748b !important;
-    }
-    /* Midnight Dark Filter for Leaflet Tiles */
-    .dark .leaflet-tile-pane {
-      filter: brightness(0.8) invert(1) contrast(1.15) hue-rotate(200deg) saturate(0.35);
-    }
-    .dark .leaflet-container {
-      background: #0f172a !important;
-    }
   </style>
-</head>
-<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen select-none flex flex-col justify-between overflow-x-hidden">
 
-  <!-- A11y Skip Link for Screen Readers and Keyboard Navigation -->
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-sky-600 focus:text-white focus:rounded-xl focus:shadow-lg focus:font-bold focus:text-xs">
-    Skip to main transit content
-  </a>
+<style id="vit-theme">
+:root {
+  --canvas: #dfe5ea;
+  --paper: #f4f6f3;
+  --card-bg: #ffffff;
+  --card-subtle: #f8fafc;
+  --marine: #0d3b66;
+  --marine-d: #082a4a;
+  --marine-t: #e6eef6;
+  --amber: #f4a21d;
+  --amber-t: #fff3d9;
+  --amber-text: #b26f00;
+  --ink: #10243a;
+  --ink-secondary: #334155;
+  --mute: #5d6f82;
+  --line: #dbe2e8;
+  --line-strong: #cbd5e1;
+  --ok: #1a9a68;
+  --ok-t: #e4f5ed;
+  --ok-text: #0f7a51;
+  --rose: #e11d48;
+  --rose-t: #ffe4e6;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --header-border: #dbe2e8;
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --modal-bg: #ffffff;
+  --input-bg: #ffffff;
+  --search-panel-bg: rgba(255, 255, 255, 0.92);
+  --chip-bg: #ffffff;
+  --chip-border: #dbe2e8;
+  --chip-text: #334155;
+  --shadow-card: 0 1px 2px rgba(16, 36, 58, 0.05), 0 8px 24px -14px rgba(16, 36, 58, 0.18);
+  --shadow-shell: 0 30px 80px -30px rgba(8, 42, 74, 0.45);
+  --r: 16px;
+}
 
-  <!-- Live Network Connectivity Warning Banner (Offline Resilience) -->
-  <aside id="networkOfflineBanner" class="hidden bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between sticky top-0 z-[60] shadow-md" role="status" aria-live="polite">
-    <div class="flex items-center gap-1.5">
-      <span class="material-symbols-outlined text-sm">cloud_off</span>
-      <span>Offline Mode: Live server unreachable. Autonomous on-device campus fleet simulator active.</span>
-    </div>
-    <button onclick="dismissOfflineBanner()" class="text-slate-950 hover:bg-amber-600/30 p-1 rounded transition" aria-label="Dismiss offline banner">
-      <span class="material-symbols-outlined text-sm">close</span>
-    </button>
-  </aside>
+html.dark, [data-theme="dark"] {
+  --canvas: #060a10;
+  --paper: #0b121e;
+  --card-bg: #131d2e;
+  --card-subtle: #0f1726;
+  --marine: #38bdf8;
+  --marine-d: #0284c7;
+  --marine-t: rgba(56, 189, 248, 0.16);
+  --amber: #fbbf24;
+  --amber-t: rgba(251, 191, 36, 0.18);
+  --amber-text: #fcd34d;
+  --ink: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --mute: #94a3b8;
+  --line: #223249;
+  --line-strong: #334a6b;
+  --ok: #34d399;
+  --ok-t: rgba(16, 185, 129, 0.18);
+  --ok-text: #6ee7b7;
+  --rose: #fb7185;
+  --rose-t: rgba(244, 63, 94, 0.18);
+  --header-bg: rgba(11, 18, 30, 0.94);
+  --header-border: #223249;
+  --nav-bg: rgba(11, 18, 30, 0.95);
+  --modal-bg: #131d2e;
+  --input-bg: #0b121e;
+  --search-panel-bg: rgba(14, 21, 33, 0.95);
+  --chip-bg: #162234;
+  --chip-border: #25374e;
+  --chip-text: #cbd5e1;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45), 0 10px 28px -12px rgba(0, 0, 0, 0.65);
+  --shadow-shell: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
+}
 
-  <!-- Adaptive Responsive Layout Container (Scales smoothly from Mobile 360px up to Desktop 1920px) -->
-  <div id="appContainer" class="w-full max-w-md sm:max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto bg-slate-50 min-h-screen shadow-2xl relative pb-24 md:pb-14 flex flex-col transition-[max-width] duration-300">
+html body {
+  font-family: 'Figtree', 'Space Grotesk', sans-serif !important;
+  background: var(--canvas) !important;
+  color: var(--ink) !important;
+  letter-spacing: -0.005em;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Bricolage Grotesque', 'Figtree', sans-serif !important;
+  letter-spacing: -0.025em;
+  color: var(--ink) !important;
+}
+
+body > div.max-w-md, body div.max-w-md.mx-auto {
+  background: var(--paper) !important;
+  box-shadow: var(--shadow-shell) !important;
+  transition: background-color 0.25s ease;
+}
+
+/* ══════════════════════════════════════════════════════
+   CRITICAL: UNIVERSAL WHITE & SLASH-OPACITY OVERRIDES
+   Prevents any bg-white or bg-white/90 from staying white in dark mode
+══════════════════════════════════════════════════════ */
+html.dark [class*="bg-white/"],
+html.dark [class*="bg-white"] {
+  background-color: var(--card-bg) !important;
+}
+
+html.dark [class*="bg-white/90"],
+html.dark [class*="bg-white/95"],
+html.dark [class*="bg-white/80"],
+html.dark div[class*="backdrop-blur"][class*="border-b"] {
+  background-color: var(--search-panel-bg) !important;
+  border-color: var(--line) !important;
+}
+
+html.dark [class*="bg-slate-50"],
+html.dark [class*="bg-slate-100"],
+html.dark [class*="bg-slate-200"] {
+  background-color: var(--card-subtle) !important;
+}
+
+html.dark [class*="border-slate-"] {
+  border-color: var(--line) !important;
+}
+
+/* Base Light Text & Card Styles */
+.bg-white { background-color: var(--card-bg) !important; }
+.bg-slate-50 { background-color: var(--card-subtle) !important; }
+.bg-slate-100 { background-color: var(--card-subtle) !important; }
+.text-slate-900, .text-slate-800 { color: var(--ink) !important; }
+.text-slate-700, .text-slate-600 { color: var(--ink-secondary) !important; }
+.text-slate-500, .text-slate-400 { color: var(--mute) !important; }
+.border-slate-200, .border-slate-100 { border-color: var(--line) !important; }
+
+/* Sticky Header & Search Panel */
+header.sticky {
+  background: var(--header-bg) !important;
+  backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid var(--header-border) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+header .rounded-xl.bg-sky-600, header .bg-sky-600 {
+  background: linear-gradient(145deg, #0d3b66, #082a4a) !important;
+  box-shadow: 0 6px 14px -6px rgba(13, 59, 102, 0.7) !important;
+}
+html.dark header .rounded-xl.bg-sky-600, html.dark header .bg-sky-600 {
+  background: linear-gradient(145deg, #0284c7, #0369a1) !important;
+  box-shadow: 0 6px 14px -6px rgba(2, 132, 199, 0.6) !important;
+}
+
+/* Search Header Quick Filters Container */
+div.sticky[class*="top-[53px]"],
+div[class*="top-[53px]"] {
+  background: var(--search-panel-bg) !important;
+  border-color: var(--line) !important;
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* ══════════════════════════════════════════════════════
+   FILTER CHIPS
+══════════════════════════════════════════════════════ */
+/* Unselected Chips */
+html.dark [id*="chip"]:not(.bg-sky-600),
+html.dark [id*="Chip"]:not(.bg-sky-600) {
+  background-color: var(--chip-bg) !important;
+  border-color: var(--chip-border) !important;
+  color: var(--chip-text) !important;
+}
+html.dark [id*="chip"]:not(.bg-sky-600):hover,
+html.dark [id*="Chip"]:not(.bg-sky-600):hover {
+  background-color: #1f3048 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+/* Selected Chip (All Shuttles) */
+[id*="chip"].bg-sky-600,
+[id*="Chip"].bg-sky-600 {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+}
+html.dark [id*="chip"].bg-sky-600,
+html.dark [id*="Chip"].bg-sky-600 {
+  background: linear-gradient(145deg, #0284c7, #0369a1) !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -2px rgba(56, 189, 248, 0.45) !important;
+}
+
+/* ══════════════════════════════════════════════════════
+   TELEMETRY STATUS PILL
+══════════════════════════════════════════════════════ */
+html.dark [class*="bg-sky-50/"],
+html.dark [class*="bg-sky-50"] {
+  background-color: rgba(14, 28, 44, 0.88) !important;
+  border-color: rgba(56, 189, 248, 0.25) !important;
+}
+html.dark .text-sky-800,
+html.dark .text-sky-900,
+html.dark .text-sky-700 {
+  color: #38bdf8 !important;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-600 {
+  color: #34d399 !important;
+}
+
+/* Role badge */
+html.dark #roleBadgePortal,
+html.dark #roleAvatarPill,
+html.dark [onclick*="Role"],
+html.dark [onclick*="switchTab('portal')"] {
+  background-color: rgba(56, 189, 248, 0.16) !important;
+  color: #38bdf8 !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+
+/* ══════════════════════════════════════════════════════
+   FLOATING MAP CONTROLS
+══════════════════════════════════════════════════════ */
+html.dark #mapContainer button,
+html.dark #mapContainerSPA button,
+html.dark #mapContainer div.bg-white,
+html.dark #mapContainerSPA div.bg-white {
+  background-color: #131d2e !important;
+  border-color: #24344d !important;
+  color: #cbd5e1 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5) !important;
+}
+html.dark #mapContainer button:hover,
+html.dark #mapContainerSPA button:hover {
+  background-color: #1c2b42 !important;
+  color: #38bdf8 !important;
+}
+
+/* ══════════════════════════════════════════════════════
+   BOTTOM SHEET DRAWER & CARDS
+══════════════════════════════════════════════════════ */
+html.dark section.rounded-t-3xl,
+html.dark .rounded-t-3xl {
+  background-color: #0d1522 !important;
+  border-color: #223249 !important;
+}
+html.dark section.rounded-t-3xl .bg-slate-50,
+html.dark section.rounded-t-3xl .bg-sky-50 {
+  background-color: #151f30 !important;
+  border-color: #24344d !important;
+}
+
+/* Navigation Bar */
+nav.fixed, nav[class*="bottom-0"], div.fixed.bottom-0 {
+  background: var(--nav-bg) !important;
+  backdrop-filter: blur(16px) saturate(1.4);
+  border-top: 1px solid var(--line) !important;
+  box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+nav.fixed button.text-sky-600, nav.fixed button.text-sky-700, nav.fixed .text-sky-600 {
+  color: var(--marine) !important;
+}
+
+/* Buttons */
+button.bg-sky-600, a.bg-sky-600, button.bg-slate-900 {
+  border-radius: 14px !important;
+  font-weight: 700;
+  box-shadow: 0 10px 20px -10px rgba(13, 59, 102, 0.7);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
+}
+button.bg-slate-900 {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+}
+html.dark button.bg-slate-900 {
+  background: #f8fafc !important;
+  color: #0b121e !important;
+}
+
+/* Form Controls */
+input, textarea, select {
+  font-family: inherit !important;
+  border-radius: 12px !important;
+  border: 1.5px solid var(--line) !important;
+  background: var(--input-bg) !important;
+  color: var(--ink) !important;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.25s;
+}
+input:focus, textarea:focus, select:focus {
+  outline: none !important;
+  border-color: var(--marine) !important;
+  box-shadow: 0 0 0 4px var(--marine-t) !important;
+}
+
+/* Modals */
+.fixed.inset-0 .bg-white, .fixed.inset-0 .rounded-3xl, .fixed.inset-0 .rounded-t-3xl, .fixed.inset-0 .rounded-2xl.shadow-2xl {
+  background: var(--modal-bg) !important;
+  border-color: var(--line) !important;
+}
+
+/* Leaflet Map in Dark Mode */
+html.dark .leaflet-tile {
+  filter: brightness(0.68) invert(1) contrast(2.4) hue-rotate(200deg) saturate(0.35);
+}
+html.dark .leaflet-container {
+  background: #090e17 !important;
+}
+html.dark .leaflet-bar a {
+  background: #131d2e !important;
+  color: #38bdf8 !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+html.dark .leaflet-bar a:hover {
+  background: #1e2c44 !important;
+}
+html.dark .leaflet-popup-content-wrapper, html.dark .leaflet-popup-tip {
+  background: #131d2e !important;
+  color: #f8fafc !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Material Symbols & Toast */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+#appToast {
+  background: var(--marine-d) !important;
+  border-radius: 14px !important;
+  color: #ffffff !important;
+}
+
+#fx-intro{position:fixed;inset:0;z-index:99999;background:radial-gradient(120% 90% at 50% 40%,#0f4a7d,#082a4a 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;transition:opacity .6s ease,transform .6s ease;font-family:'Figtree',sans-serif}
+#fx-intro.out{opacity:0;transform:scale(1.06);pointer-events:none}
+#fx-intro svg{width:168px;height:168px;overflow:visible}
+#fx-intro .ring{fill:none;stroke:rgba(255,255,255,.55);stroke-width:2;stroke-linecap:round;stroke-dasharray:440;stroke-dashoffset:440;transform:rotate(-90deg);transform-origin:50% 50%;animation:fxring 1s cubic-bezier(.65,0,.35,1) .1s forwards,fxamber .3s ease 1.25s forwards}
+#fx-intro .bus{transform-origin:50% 60%;opacity:0;animation:fxbus .55s cubic-bezier(.34,1.56,.64,1) .35s forwards}
+#fx-intro .wheel{transform-box:fill-box;transform-origin:center;opacity:0;animation:fxwheel .6s cubic-bezier(.3,1.6,.5,1) .9s forwards}
+#fx-intro .glow{fill:#f4a21d;opacity:0;transform-origin:50% 50%;animation:fxglow .9s ease-out 1.25s}
+#fx-intro .word{display:flex;gap:1px;margin-top:26px;font:700 2.1rem 'Bricolage Grotesque',sans-serif;letter-spacing:-.03em}
+#fx-intro .word span{opacity:0;transform:translateY(16px);animation:fxrise .5s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(1.3s + var(--i)*.045s)}
+#fx-intro .word span.hl{color:#f4a21d}
+#fx-intro .tag{margin-top:8px;font-size:.85rem;color:#b8cde0;opacity:0;animation:fxrise .5s ease 2s forwards}
+@keyframes fxring{to{stroke-dashoffset:0}}
+@keyframes fxamber{to{stroke:#f4a21d;stroke-width:3}}
+@keyframes fxbus{from{opacity:0;transform:scale(.6) translateX(-26px)}to{opacity:1;transform:none}}
+@keyframes fxwheel{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+@keyframes fxglow{0%{opacity:.55;transform:scale(.4)}100%{opacity:0;transform:scale(2.3)}}
+@keyframes fxrise{to{opacity:1;transform:none}}
+to{background-position:-120% 0}}
+}
+.fixed.inset-0:not(.hidden)>*{animation:fxmodal .32s cubic-bezier(.2,.9,.25,1.05)}
+.fixed.inset-0:not(.hidden){animation:fxfade .25s ease}
+[id^="tab-"]:not(.hidden){animation:fxfade .35s ease}
+#appToast:not(.hidden){animation:fxtoast .4s cubic-bezier(.2,1.2,.3,1)}
+nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
+.fx-in{animation:fxrise2 .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d)*70ms)}
+@keyframes fxmodal{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes fxfade{from{opacity:0}to{opacity:1}}
+@keyframes fxtoast{from{opacity:0;transform:translate(-50%,-16px) scale(.94)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes fxbounce{40%{transform:translateY(-5px) scale(1.15)}}
+@keyframes fxrise2{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#fx-intro{display:none}}
+</style>
+<style>
+#tab-portal main{padding-bottom:30px}
+#tab-portal header h1{letter-spacing:-.04em}
+#tab-portal header h1+p{font-size:11px}
+#tab-portal header>div:last-child{gap:6px}
+#ride{display:grid;gap:16px;font-family:"Space Grotesk","Segoe UI",sans-serif}
+#trip{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(120deg,#092441,#104e67);color:white;padding:24px;border-radius:23px}
+#trip svg{position:absolute;right:0;bottom:0;width:58%;z-index:-1}
+#trip small{display:block;color:#95f5da;font-size:11px;letter-spacing:1.6px;font-weight:bold}
+#trip h2{color:white!important;font-size:clamp(24px,3vw,36px);font-weight:700;letter-spacing:-.045em;line-height:1.15;margin:12px 0 6px}
+#arrival{font-size:16px;font-weight:600;max-width:60%}
+#details{font-size:13px;color:#cde4ef;margin:6px 0 24px;max-width:58%}
+#trip button{background:#83f6cc;color:#062f38;font-size:14px;font-weight:700;padding:12px 17px;border-radius:13px}
+#routes{display:grid;gap:9px;align-content:center}
+#routes h2,.accessTitle{font-size:18px;font-weight:bold;letter-spacing:-.03em}
+#routes button{display:flex;align-items:center;text-align:left;padding:12px;gap:12px;border:1px solid #dbe4ec;border-radius:15px;background:white;font-size:14px;font-weight:650}
+#routes b{padding:9px;border-radius:10px;background:#e2edf7;color:#173957}
+#routes small{display:block;font-size:12px;font-weight:500;opacity:.8}
+#routes strong{margin-left:auto;white-space:nowrap}
+.dark #routes button{background:#182638;border-color:#36465c;color:white}
+#routes button[aria-pressed=true]{border-color:#058674;box-shadow:inset 0 0 0 1px #058674;background:#e8fbf6;color:#07483f}
+#routes button[aria-pressed=true] b{background:#087969;color:white}
+#ride button:hover{filter:brightness(.94)}
+#ride button:focus-visible{outline:3px solid #e79720;outline-offset:2px}
+@media(min-width:900px){#ride{grid-template-columns:1.6fr 1fr}#trip{padding:32px}}
+@media(max-width:540px){#tab-portal header h1+p{display:none}#tab-portal header h1{font-size:14px}#tab-portal header{padding:10px;gap:4px}#trip{padding:18px}#trip svg{width:51%}#arrival,#details{max-width:70%}#trip button{padding:12px}}
+@media(max-width:370px){#tab-portal header>div:first-child>div:first-child{display:none}#trip svg{width:44%}}
+</style><style>#fx-intro{display:none!important}</style><link rel="stylesheet" href="wayline-ui/theme.css"><script src="wayline-ui/shared.js"></script></head>
+<body data-page="home" class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen select-none flex flex-col justify-between">
+<div id="fx-intro"><svg viewBox="0 0 168 168"><circle class="ring" cx="84" cy="84" r="70"/><circle class="glow" cx="84" cy="84" r="70"/><g class="bus"><rect x="44" y="52" width="80" height="54" rx="11" fill="#fff"/><rect x="52" y="60" width="26" height="18" rx="4" fill="#0d3b66"/><rect x="84" y="60" width="32" height="18" rx="4" fill="#0d3b66"/><rect x="44" y="88" width="80" height="6" fill="#f4a21d"/></g><circle class="wheel" cx="64" cy="108" r="8" fill="#f4a21d" stroke="#082a4a" stroke-width="3"/><circle class="wheel" cx="104" cy="108" r="8" fill="#f4a21d" stroke="#082a4a" stroke-width="3"/></svg><div class="word" aria-label="VIT Shuttle"></div><div class="tag">Campus transit, on time</div></div>
+
+
+  <!-- Desktop Device Preview Frame wrapper for optimal showcase -->
+  <div class="w-full max-w-5xl mx-auto bg-slate-50 min-h-screen shadow-2xl relative pb-20 flex flex-col">
 
     <!-- ======================================================== -->
     <!-- SCREEN 1: MOBILE PORTAL TAB -->
     <!-- ======================================================== -->
-    <div id="tab-portal" class="flex-1 flex flex-col" role="region" aria-label="Portal Navigation Hub">
+    <div id="tab-portal" class="flex-1 flex flex-col">
       <!-- Top App Bar -->
-      <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 md:px-8 py-3 flex items-center justify-between">
+      <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm" aria-hidden="true">
-            <span class="material-symbols-outlined text-[20px] sm:text-[22px]">directions_bus</span>
+          <div class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+            <span class="material-symbols-outlined text-[20px]">directions_bus</span>
           </div>
           <div>
-            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none">VIT Shuttle System</h1>
-            <p class="hidden sm:block text-[11px] text-slate-500 font-medium mt-0.5">Vellore Institute of Technology • Smart Campus Transit</p>
+            <h1 class="text-base font-bold tracking-tight text-slate-900 leading-none">Wayline</h1>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <!-- Dark / Light Theme Toggle -->
-          <button onclick="toggleTheme()" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-amber-400 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95" aria-label="Toggle Dark / Light Mode" title="Toggle Theme">
-            <span class="material-symbols-outlined text-[20px] dark:hidden">dark_mode</span>
-            <span class="material-symbols-outlined text-[20px] hidden dark:inline">light_mode</span>
-          </button>
+        <div class="flex items-center gap-1.5">
           <button id="themeToggleBtn" onclick="toggleTheme()" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
         <span class="material-symbols-outlined text-[20px]" id="themeToggleIcon">dark_mode</span>
       </button>
-      <button onclick="toggleNotificationHubSPA()" class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-slate-100 transition active:scale-95" aria-label="Campus Transit Bulletins &amp; Alerts">
+      <button onclick="toggleNotificationHubSPA()" class="relative w-9 h-9 rounded-xl border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-slate-100 transition active:scale-95" title="Bulletins">
             <span class="material-symbols-outlined text-[20px]">notifications</span>
-            <span id="unreadBadgePortal" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse" aria-hidden="true"></span>
+            <span id="unreadBadgePortal" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
           </button>
-          <button id="roleBadgePortal" onclick="openUserProfileModal()" class="px-2.5 py-1.5 sm:px-3 sm:py-1.5 bg-sky-100 text-sky-800 text-[11px] sm:text-xs font-bold rounded-lg border border-sky-200 cursor-pointer transition hover:bg-sky-200" aria-label="Current Role: Student. Tap to manage session or switch roles.">
+          <div id="roleBadgePortal" onclick="openStudentPortalModalSPA()" class="px-2.5 py-1 bg-sky-100 text-sky-800 text-[11px] font-bold rounded-lg border border-sky-200 cursor-pointer">
             STUDENT
-          </button>
+          </div>
         </div>
       </header>
 
-      <main id="main-content" class="px-4 sm:px-6 md:px-8 pt-4 sm:pt-6 space-y-4 sm:space-y-6 flex-1">
-        <!-- Campus Fleet Header -->
-        <section class="text-center py-2 sm:py-4" aria-labelledby="fleetHeaderTitle">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 bg-sky-600 text-white rounded-2xl mx-auto flex items-center justify-center shadow-md mb-2.5 sm:mb-3" aria-hidden="true">
-            <span class="material-symbols-outlined text-3xl sm:text-4xl">directions_bus</span>
-          </div>
-          <h2 id="fleetHeaderTitle" class="text-xl sm:text-2xl font-bold text-slate-900">VIT Shuttle System</h2>
-          <p class="text-xs sm:text-sm text-slate-600 font-medium">Campus Transit Platform • Select Persona Console</p>
-          <div class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-full text-xs font-semibold" role="status" aria-live="polite">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
-            Vellore Campus Fleet Active • 3 Corridors
-          </div>
-        </section>
-
-        <!-- Live Fleet Telemetry Pill Box -->
-        <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3.5" aria-label="Live Fleet Status">
-          <div class="flex items-center justify-between text-xs sm:text-sm">
-            <div class="flex items-center gap-1.5 text-sky-700 font-bold uppercase tracking-wider text-[11px] sm:text-xs">
-              <span class="material-symbols-outlined text-[16px] sm:text-[18px]" aria-hidden="true">sensors</span>
-              Live Fleet Telemetry
-            </div>
-            <span id="portalCrowdStatus" class="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-50 text-emerald-800 rounded-full font-semibold text-[11px] sm:text-xs" role="status" aria-live="polite">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-              Low Crowding
-            </span>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 text-center">
-            <div class="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-100">
-              <p class="text-[10px] sm:text-[11px] uppercase font-bold text-slate-500">Shuttle ID</p>
-              <p id="portalBusId" class="text-xs sm:text-sm font-bold text-slate-800 mt-0.5">#101</p>
-            </div>
-            <div class="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-100">
-              <p class="text-[10px] sm:text-[11px] uppercase font-bold text-slate-500">Speed</p>
-              <p id="portalSpeed" class="text-xs sm:text-sm font-bold text-slate-800 mt-0.5">22 KM/H</p>
-            </div>
-            <div class="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-100">
-              <p class="text-[10px] sm:text-[11px] uppercase font-bold text-slate-500">Next Stop</p>
-              <p id="portalStop" class="text-xs sm:text-sm font-bold text-slate-800 truncate mt-0.5">MB Main</p>
-            </div>
-            <div class="bg-sky-50 rounded-xl p-2.5 sm:p-3 border border-sky-100">
-              <p class="text-[10px] sm:text-[11px] uppercase font-bold text-sky-700">Live ETA</p>
-              <p id="portalEta" class="text-xs sm:text-sm font-bold text-sky-800 mt-0.5">3 MIN</p>
-            </div>
-          </div>
-
-          <!-- Route Chips -->
-          <div class="flex gap-2 overflow-x-auto pt-1 no-scrollbar" role="group" aria-label="Select Active Corridor">
-            <button onclick="selectPortalRoute('101', '22 KM/H', 'MB Main', '3 MIN', 'Low Crowding')" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 border border-sky-200 text-sky-700 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap active:scale-95 transition" aria-label="Select Bus 101 Men's Express">
-              <span class="material-symbols-outlined text-[15px] sm:text-[17px]" aria-hidden="true">directions_bus</span>
-              Bus 101 (Men's Express • ₹20)
-            </button>
-            <button onclick="selectPortalRoute('102', '18 KM/H', 'LH Portico', '5 MIN', 'Medium Crowding')" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap active:scale-95 transition" aria-label="Select Bus 102 Ladies' Loop">
-              <span class="material-symbols-outlined text-[15px] sm:text-[17px]" aria-hidden="true">directions_bus</span>
-              Bus 102 (Ladies' Loop • ₹20)
-            </button>
-            <button onclick="selectPortalRoute('201', '25 KM/H', 'Tech Tower', '1 MIN', 'Seats Available')" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap active:scale-95 transition" aria-label="Select Shuttle 201 VIP Loop">
-              <span class="material-symbols-outlined text-[15px] sm:text-[17px]" aria-hidden="true">star</span>
-              Shuttle 201 (VIP Loop)
-            </button>
-          </div>
-        </section>
-
-        <!-- Responsive Portal Cards Grid (1 col mobile, 2 col tablet, 4 col desktop) -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" aria-label="Role Access Consoles">
-          <!-- Student Portal -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">school</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">₹20 TICKET</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Student Portal</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Access campus transit with your verified @vitstudent.ac.in credentials</p>
-            </div>
-            <div class="flex gap-2 mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openStudentPortalModalSPA()" class="flex-1 py-2.5 px-3 bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">badge</span> Pass
-              </button>
-              <button onclick="switchTab('map')" class="flex-1 py-2.5 px-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                Live Map <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Faculty Portal (Gated with Institutional Verification) -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">star</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">FREE VIP</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Faculty Portal</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Complimentary VIP Transit Corridor across all campus academic blocks</p>
-            </div>
-            <div class="mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openFacultyModalSPA()" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
-                Launch Console
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Driver Console (Gated with Driver PIN) -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">directions_car</span>
-                </div>
-                <span id="driverStatusBadgeSPA" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200 uppercase">SHIFT ACTIVE</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Driver Console</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">GPS telemetry broadcasting, route progression, &amp; dispatch status</p>
-            </div>
-            <div class="mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openDriverModalSPA()" class="w-full py-2.5 px-4 bg-amber-700 hover:bg-amber-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">key</span>
-                Driver Console
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Admin Console (Gated with Security Key) -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm relative overflow-hidden transition hover:shadow-md flex flex-col justify-between">
-            <div>
-              <div class="flex items-start justify-between">
-                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined">shield</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-900 border border-rose-200 uppercase">OPS CONTROL</span>
-              </div>
-              <h3 class="text-base font-bold text-slate-900 mt-2.5">Admin Console</h3>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Fleet telemetry dispatch, corridors, rosters &amp; audit engine</p>
-            </div>
-            <div class="mt-4 pt-2 border-t border-slate-100">
-              <button onclick="openAdminModalSPA()" class="w-full py-2.5 px-4 bg-rose-700 hover:bg-rose-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">admin_panel_settings</span>
-                Operations Center
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Responsive Split Grid for Secondary Information (Pass + Visitor Guide + Bulletins) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
-          <!-- Digital Transit Pass Card -->
-          <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3" aria-label="Digital Transit Pass Preview">
-            <div class="flex items-center justify-between text-xs">
-              <span class="inline-flex items-center gap-1.5 font-bold text-sky-700 text-[11px] sm:text-xs uppercase tracking-wide">
-                <span class="w-2 h-2 rounded-full bg-sky-600" aria-hidden="true"></span>
-                NFC &amp; QR Verified Pass
-              </span>
-              <span id="passTimerPortal" class="px-2.5 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full font-mono text-[11px] sm:text-xs font-bold" role="status" aria-live="polite">
-                VALID 14m 58s
-              </span>
-            </div>
-            <div>
-              <h4 class="text-sm sm:text-base font-bold text-slate-900">Digital Transit Pass</h4>
-              <p id="portalPassHolderText" class="text-xs sm:text-sm text-slate-600">Rushi Raj Meher • 21BCE1042 • #VIT-PASS-2026</p>
-            </div>
-            <button onclick="toggleQRModal()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">qr_code_scanner</span>
-              Show QR Boarding Pass
-            </button>
-          </section>
-
-          <!-- Quick Visitor Guide Utility & Demonstration Access -->
-          <div class="space-y-3">
-            <button onclick="showVisitorInfoSPA()" class="w-full text-left bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between hover:bg-slate-50 transition cursor-pointer" aria-label="Campus Visitor and Parent Transit Guide">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center" aria-hidden="true">
-                  <span class="material-symbols-outlined text-xl">account_balance</span>
-                </div>
-                <div>
-                  <p class="text-xs sm:text-sm font-bold text-slate-800">Campus Visitor &amp; Parent Guide</p>
-                  <p class="text-[11px] sm:text-xs text-slate-500">Katpadi Gate 1 • Anna Auditorium Parking • Cash/UPI</p>
-                </div>
-              </div>
-              <span class="material-symbols-outlined text-slate-400 text-sm" aria-hidden="true">chevron_right</span>
-            </button>
-
-            <button onclick="switchTab('map')" class="w-full py-2.5 px-4 bg-sky-50 border border-sky-200 text-sky-700 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:bg-sky-100 transition active:scale-[0.98]">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">explore</span>
-              Explore Interactive Campus Map View
-            </button>
-          </div>
-        </div>
-
-        <!-- Live Campus Bulletins -->
-        <section class="pt-1" aria-labelledby="bulletinsTitle">
-          <div class="flex items-center justify-between mb-2">
-            <span id="bulletinsTitle" class="text-xs sm:text-sm font-bold text-slate-500 uppercase tracking-wider">Live Campus Bulletins</span>
-            <button onclick="toggleNotificationHubSPA()" class="text-xs sm:text-sm font-bold text-sky-600 hover:underline">View All (<span id="bulletinCountSPA">3</span>)</button>
-          </div>
-          <div id="bulletinListSPA" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3" role="feed" aria-live="polite">
-            <article class="p-3 sm:p-3.5 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
-              <span class="material-symbols-outlined text-amber-500 text-lg sm:text-xl" aria-hidden="true">bolt</span>
-              <div>
-                <p class="text-xs sm:text-sm font-bold text-slate-800">Frequency Boosted</p>
-                <p class="text-[11px] sm:text-xs text-slate-600 leading-snug">Headway boosted to 4–6 mins during campus evening peak (5:00 PM – 8:30 PM).</p>
-              </div>
-            </article>
-            <article class="p-3 sm:p-3.5 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
-              <span class="material-symbols-outlined text-rose-500 text-lg sm:text-xl" aria-hidden="true">build</span>
-              <div>
-                <p class="text-xs sm:text-sm font-bold text-slate-800">TT Portico Diversion</p>
-                <p class="text-[11px] sm:text-xs text-slate-600 leading-snug">Turnaround diversion near Technology Tower portico; alight at SMV junction.</p>
-              </div>
-            </article>
-          </div>
-        </section>
-      </main>
+      <main class="px-4 pt-4 space-y-4 flex-1">
+   <div id="commute">
+    <div id="planner"></div><button id="ticket" onclick="toggleQRModal()"><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span><span>Demo boarding pass<small data-trip></small><small id="passTimerPortal">VALID 14m 58s</small></span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    <section id="tools"><h2>Campus access</h2><div><button onclick="openStudentPortalModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">school</span>Student</button><button onclick="openFacultyModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">local_library</span>Faculty</button><button onclick="openDriverModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">directions_bus</span>Driver</button><button onclick="openAdminModalSPA()"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Admin</button><button onclick="showVisitorInfoSPA()"><span class="material-symbols-outlined" aria-hidden="true">info</span>Visitor</button></div></section>
+    <div hidden><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 uppercase" id="driverStatusBadgeSPA">SHIFT ACTIVE</span></div>
+   </div>
+   <div id="updates"><div class="pt-2">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Campus updates</span>
+<button class="text-xs font-bold text-sky-600 hover:underline" onclick="toggleNotificationHubSPA()">View All (<span id="bulletinCountSPA">3</span>)</button>
+</div>
+<div class="space-y-2" id="bulletinListSPA">
+<div class="p-3 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-amber-500 text-lg">bolt</span>
+<div>
+<p class="text-xs font-bold text-slate-800">Frequency Boosted</p>
+<p class="text-[11px] text-slate-500 leading-snug">Headway boosted to 4–6 mins during campus evening peak (5:00 PM – 8:30 PM).</p>
+</div>
+</div>
+<div class="p-3 bg-white rounded-xl border border-slate-200 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-rose-500 text-lg">build</span>
+<div>
+<p class="text-xs font-bold text-slate-800">TT Portico Diversion</p>
+<p class="text-[11px] text-slate-500 leading-snug">Turnaround diversion near Technology Tower portico; alight at SMV junction.</p>
+</div>
+</div>
+</div>
+</div></div></main>
     </div>
 
     <!-- ======================================================== -->
     <!-- SCREEN 2: LIVE CAMPUS MAP TAB (GOOGLE MAPS POWERED) -->
     <!-- ======================================================== -->
-    <div id="tab-map" class="hidden flex-1 flex flex-col" role="region" aria-label="Interactive Campus Map">
+    <div id="tab-map" class="hidden flex-1 flex flex-col">
       <!-- Top App Bar -->
-      <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 flex items-center justify-between">
+      <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-2.5 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <button onclick="switchTab('portal')" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-sky-600 text-white flex items-center justify-center hover:bg-sky-700 transition" aria-label="Back to Portal Home">
-            <span class="material-symbols-outlined text-lg sm:text-xl">directions_bus</span>
+          <button onclick="switchTab('portal')" class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center hover:bg-sky-700 transition">
+            <span class="material-symbols-outlined text-lg">directions_bus</span>
           </button>
           <div>
-            <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">VIT Shuttle System</h1>
-            <div class="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-600 font-medium">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
-              Vellore Campus • 3 Corridors Active
+            <h1 class="text-sm font-bold text-slate-900 leading-tight">Wayline</h1>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Vellore Campus • 3 Shuttles Active
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <!-- Dark / Light Theme Toggle -->
-          <button onclick="toggleTheme()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-amber-400 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95" aria-label="Toggle Theme" title="Toggle Dark/Light Mode">
-            <span class="material-symbols-outlined text-base sm:text-lg dark:hidden">dark_mode</span>
-            <span class="material-symbols-outlined text-base sm:text-lg hidden dark:inline">light_mode</span>
-          </button>
+        <div class="flex items-center gap-1.5">
           <button id="themeToggleBtnMap" onclick="toggleTheme()" class="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95 theme-toggle-btn" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
             <span class="material-symbols-outlined text-base theme-toggle-icon" id="themeToggleIconMap">dark_mode</span>
           </button>
-          <button onclick="toggleNotificationHubSPA()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 transition active:scale-95" aria-label="Campus Bulletins">
-            <span class="material-symbols-outlined text-base sm:text-lg">notifications</span>
+          <button onclick="toggleNotificationHubSPA()" class="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 transition active:scale-95" title="Bulletins">
+            <span class="material-symbols-outlined text-base">notifications</span>
           </button>
-          <button onclick="openUserProfileModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-sky-100 text-sky-800 font-bold text-xs sm:text-sm flex items-center justify-center border border-sky-200 transition hover:bg-sky-200" aria-label="Account Settings &amp; Role Switcher">
-            <span id="mapUserInitials">RM</span>
-          </button>
+          <div onclick="switchTab('portal')" class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 font-bold text-xs flex items-center justify-center border border-sky-200 cursor-pointer">
+            RR
+          </div>
         </div>
       </header>
 
       <!-- Search & Route Quick Filters Header -->
-      <div class="bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 space-y-2 sticky top-[53px] sm:top-[58px] z-30">
+      <div class="bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-2.5 space-y-2 sticky top-[53px] z-30">
         <div class="relative flex items-center">
-          <span class="material-symbols-outlined text-slate-400 text-lg absolute left-3" aria-hidden="true">search</span>
-          <label for="searchInputSPA" class="sr-only">Search campus building or shuttle stop</label>
-          <input id="searchInputSPA" type="text" value="SJT (Silver Jubilee Tower)" onkeyup="filterStopsSPA(event)" placeholder="Search campus stop..." class="w-full pl-9 pr-20 py-2 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-sky-500" />
+          <span class="material-symbols-outlined text-slate-400 text-lg absolute left-3">search</span>
+          <input id="searchInputSPA" type="text" value="SJT (Silver Jubilee Tower)" onkeyup="filterStopsSPA(event)" class="w-full pl-9 pr-20 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-sky-500" />
           <div class="absolute right-2 flex items-center gap-1 text-slate-400">
-            <button onclick="focusUserLocationSPA()" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider bg-sky-100 hover:bg-sky-200 text-sky-700 px-2 py-0.5 rounded transition flex items-center gap-0.5" aria-label="Center GPS">
-              <span class="w-1.5 h-1.5 rounded-full bg-sky-600 animate-ping" aria-hidden="true"></span> GPS
+            <button onclick="focusUserLocationSPA()" class="text-[10px] font-bold uppercase tracking-wider bg-sky-100 hover:bg-sky-200 text-sky-700 px-2 py-0.5 rounded transition flex items-center gap-0.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-sky-600 animate-ping"></span> GPS
             </button>
-            <button onclick="document.getElementById('searchInputSPA').value=''" aria-label="Clear search input">
-              <span class="material-symbols-outlined text-sm">cancel</span>
-            </button>
+            <button onclick="document.getElementById('searchInputSPA').value=''"><span class="material-symbols-outlined text-sm">cancel</span></button>
           </div>
         </div>
 
         <!-- Corridor Filter Chips -->
-        <div class="flex gap-2 overflow-x-auto pb-1 text-xs sm:text-sm no-scrollbar" role="group" aria-label="Filter Shuttles">
-          <button id="spaChipAll" onclick="setShuttleFilterSPA('all')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition">● All Shuttles</button>
-          <button id="spaChip101" onclick="setShuttleFilterSPA('101')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap flex items-center gap-1 active:scale-95 transition">
-            <span class="material-symbols-outlined text-xs sm:text-sm" aria-hidden="true">directions_bus</span>
-            Bus 101 (Men's Express • ₹20)
-          </button>
-          <button id="spaChip102" onclick="setShuttleFilterSPA('102')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap active:scale-95 transition">🌸 Bus 102</button>
-          <button id="spaChip201" onclick="setShuttleFilterSPA('201')" class="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap active:scale-95 transition">⭐ Shuttle 201</button>
+        <div class="flex gap-2 overflow-x-auto pb-1 text-xs no-scrollbar">
+          <button id="spaChipAll" onclick="setShuttleFilterSPA('all')" class="px-3 py-1 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition">All</button>
+          <button id="spaChip101" onclick="setShuttleFilterSPA('101')" class="px-3 py-1 rounded-full border border-slate-200 bg-white text-slate-600 font-medium whitespace-nowrap flex items-center gap-1 active:scale-95 transition">101</button>
+          <button id="spaChip102" onclick="setShuttleFilterSPA('102')" class="px-3 py-1 rounded-full border border-slate-200 bg-white text-slate-600 font-medium whitespace-nowrap active:scale-95 transition">102</button>
+          <button id="spaChip201" onclick="setShuttleFilterSPA('201')" class="px-3 py-1 rounded-full border border-slate-200 bg-white text-slate-600 font-medium whitespace-nowrap active:scale-95 transition">201 VIP</button>
         </div>
 
         <!-- Telemetry status notification pill -->
-        <div class="flex items-center justify-between text-[11px] sm:text-xs bg-sky-50/70 border border-sky-100 px-3 py-1 sm:py-1.5 rounded-lg" role="status" aria-live="polite">
+        <div class="flex items-center justify-between text-[11px] bg-sky-50/70 border border-sky-100 px-3 py-1 rounded-lg">
           <span class="flex items-center gap-1 text-sky-800 font-medium">
-            <span class="material-symbols-outlined text-[13px] sm:text-[15px] text-sky-600" aria-hidden="true">my_location</span>
+            <span class="material-symbols-outlined text-[13px] text-sky-600">my_location</span>
             <span id="locStatusTextSPA">Live GPS Location Active</span>
           </span>
-          <span id="locAccuracyBadge" class="text-emerald-800 font-bold font-mono">±2.4m accuracy</span>
+          <span class="text-emerald-700 font-bold font-mono">±2.4m accuracy</span>
         </div>
       </div>
 
-      <!-- Interactive Google Maps Viewport Container (Responsive fluid heights) -->
-      <div id="mapContainerSPA" class="relative h-[380px] sm:h-[460px] md:h-[520px] lg:h-[580px] bg-slate-200 overflow-hidden border-b border-slate-200" role="region" aria-label="Interactive Leaflet Map">
+      <!-- Interactive Google Maps Viewport Container -->
+      <div id="mapContainerSPA" class="relative h-[380px] bg-slate-200 overflow-hidden border-b border-slate-200">
         <div id="mapSPA" class="w-full h-full z-0"></div>
 
-        <!-- Active Turn-by-Turn Road Walking Navigation Overlay -->
-        <div id="roadNavBanner" class="hidden absolute top-3 left-3 right-16 sm:right-auto sm:max-w-md z-30 bg-slate-900/95 text-white p-3 rounded-2xl border border-emerald-500/50 shadow-2xl backdrop-blur-md transition-all">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-xl">directions_walk</span>
-              </div>
-              <div>
-                <div class="flex items-center gap-1.5">
-                  <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500 text-slate-950 uppercase">ROAD ROUTE</span>
-                  <p id="roadNavDestTitle" class="text-xs sm:text-sm font-bold text-white truncate">SJT (Silver Jubilee Tower)</p>
-                </div>
-                <p id="roadNavMetrics" class="text-[11px] text-emerald-400 font-mono font-semibold">199m by road • ~2.5 mins walk</p>
-              </div>
-            </div>
-            <button onclick="clearRoadWalkingRoute()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0 transition" aria-label="End Walking Navigation">
-              <span class="material-symbols-outlined text-sm">close</span>
-            </button>
-          </div>
-          <div class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
-            <span id="roadNavStepText" class="text-slate-300 flex items-center gap-1 truncate">
-              <span class="material-symbols-outlined text-sm text-emerald-400">turn_right</span>
-              <span>Follow campus road towards stop</span>
-            </span>
-            <span id="roadComparisonBadge" class="text-[10px] text-amber-300 font-mono shrink-0">By Road</span>
-          </div>
-        </div>
-
         <!-- Floating Map Controls -->
-        <div class="absolute right-3 top-3 flex flex-col gap-2 z-20" role="toolbar" aria-label="Map Navigation Tools">
-          <button onclick="focusUserLocationSPA()" title="Center My GPS Location" aria-label="Center My GPS Location" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white shadow-md border border-slate-200 text-sky-600 flex items-center justify-center hover:bg-sky-50 transition active:scale-95">
-            <span class="material-symbols-outlined text-lg sm:text-xl">my_location</span>
-          </button>
-          <button onclick="navigateToClosestStopByRoad()" title="Navigate to Closest Bus Stop by Road" aria-label="Navigate to Closest Bus Stop by Road" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-600 shadow-md border border-emerald-500 text-white flex items-center justify-center hover:bg-emerald-700 transition active:scale-95">
-            <span class="material-symbols-outlined text-lg sm:text-xl">directions_walk</span>
+        <div class="absolute right-3 top-3 flex flex-col gap-2 z-20">
+          <button onclick="focusUserLocationSPA()" title="My Current Location" class="w-8 h-8 rounded-lg bg-white shadow-md border border-slate-200 text-sky-600 flex items-center justify-center hover:bg-sky-50 transition active:scale-95">
+            <span class="material-symbols-outlined text-lg">my_location</span>
           </button>
           <div class="bg-white rounded-lg shadow-md border border-slate-200 flex flex-col">
-            <button onclick="zoomSPA(1)" title="Zoom In" aria-label="Zoom In" class="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-slate-700 border-b border-slate-100 hover:bg-slate-50 font-bold active:scale-95 transition">+</button>
-            <button onclick="zoomSPA(-1)" title="Zoom Out" aria-label="Zoom Out" class="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-slate-700 hover:bg-slate-50 font-bold active:scale-95 transition">−</button>
+            <button onclick="zoomSPA(1)" title="Zoom In" class="w-8 h-8 flex items-center justify-center text-slate-700 border-b border-slate-100 hover:bg-slate-50 font-bold active:scale-95 transition">+</button>
+            <button onclick="zoomSPA(-1)" title="Zoom Out" class="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-slate-50 font-bold active:scale-95 transition">−</button>
           </div>
-          <button onclick="fitCampusBoundsSPA()" title="View Full Campus" aria-label="View Full Campus" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white shadow-md border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition active:scale-95">
-            <span class="material-symbols-outlined text-lg sm:text-xl">explore</span>
+          <button onclick="fitCampusBoundsSPA()" title="View Full Campus" class="w-8 h-8 rounded-lg bg-white shadow-md border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition active:scale-95">
+            <span class="material-symbols-outlined text-lg">explore</span>
           </button>
-          <button onclick="toggleMapTypeSPA()" title="Toggle Google Satellite / Road" aria-label="Toggle Google Satellite or Roadmap" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white shadow-md border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition active:scale-95">
-            <span class="material-symbols-outlined text-lg sm:text-xl">layers</span>
+          <button onclick="toggleMapTypeSPA()" title="Toggle Google Satellite / Road" class="w-8 h-8 rounded-lg bg-white shadow-md border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition active:scale-95">
+            <span class="material-symbols-outlined text-lg">layers</span>
           </button>
         </div>
       </div>
 
       <!-- Tactile Bottom Sheet Drawer: Actively Tracked Shuttle -->
-      <section class="bg-white rounded-t-3xl shadow-xl border-t border-slate-200 px-4 sm:px-6 md:px-8 pt-3 sm:pt-4 pb-6 -mt-3 relative z-30 space-y-4" aria-label="Tracked Vehicle Information">
-        <div class="w-10 sm:w-14 h-1 rounded-full bg-slate-300 mx-auto" aria-hidden="true"></div>
+      <section class="bg-white rounded-t-3xl shadow-xl border-t border-slate-200 px-4 pt-3 pb-6 -mt-3 relative z-30 space-y-4">
+        <!-- Drag Handle -->
+        <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto"></div>
 
         <!-- Active Vehicle Banner -->
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-md" aria-hidden="true">
-              <span class="material-symbols-outlined text-2xl sm:text-3xl">directions_bus</span>
+            <div class="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-md">
+              <span class="material-symbols-outlined text-2xl">directions_bus</span>
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <h3 id="spaDrawerTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-none">MH Bus #101</h3>
-                <span class="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">● In Transit</span>
+                <h3 id="spaDrawerTitle" class="text-base font-bold text-slate-900 leading-none">MH Bus #101</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">● In Transit</span>
               </div>
-              <p id="spaDrawerSubtitle" class="text-xs sm:text-sm text-slate-600 mt-1">Men's Express Loop • Verified Driver Rajesh K.</p>
+              <p id="spaDrawerSubtitle" class="text-xs text-slate-500 mt-1">Men's Express Loop • Verified Driver Rajesh K.</p>
             </div>
           </div>
-          <span id="spaDrawerBadge" class="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg font-bold text-xs sm:text-sm border border-sky-200">₹20 PASS</span>
+          <span id="spaDrawerBadge" class="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg font-bold text-xs border border-sky-200">₹20 PASS</span>
         </div>
 
         <!-- Telemetry Key Metrics Grid -->
-        <div class="grid grid-cols-3 gap-2 sm:gap-4 text-center" role="region" aria-label="Vehicle Live Metrics">
-          <div class="p-3 sm:p-4 bg-slate-50 rounded-2xl border border-slate-100">
-            <p class="text-[10px] sm:text-xs uppercase font-bold text-slate-500">Speed</p>
-            <p id="spaDrawerSpeed" class="text-xl sm:text-2xl font-bold text-slate-900">22 <span class="text-xs font-medium text-slate-500">km/h</span></p>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-3 bg-slate-50 rounded-2xl border border-slate-100">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Speed</p>
+            <p id="spaDrawerSpeed" class="text-xl font-bold text-slate-900">22 <span class="text-xs font-medium text-slate-500">km/h</span></p>
           </div>
-          <div class="p-3 sm:p-4 bg-slate-50 rounded-2xl border border-slate-100">
-            <p class="text-[10px] sm:text-xs uppercase font-bold text-slate-500">Crowding</p>
-            <p id="spaDrawerCrowd" class="text-base sm:text-lg font-bold text-emerald-700 flex items-center justify-center gap-1">● Low</p>
-            <p id="spaDrawerSeats" class="text-[10px] sm:text-xs text-slate-600">14/36 Seats</p>
+          <div class="p-3 bg-slate-50 rounded-2xl border border-slate-100">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Crowding</p>
+            <p id="spaDrawerCrowd" class="text-base font-bold text-emerald-600 flex items-center justify-center gap-1">● Low</p>
+            <p id="spaDrawerSeats" class="text-[10px] text-slate-500">14/36 Seats</p>
           </div>
-          <div class="p-3 sm:p-4 bg-sky-50 rounded-2xl border border-sky-100">
-            <p class="text-[10px] sm:text-xs uppercase font-bold text-sky-700">Next ETA</p>
-            <p id="spaDrawerEta" class="text-xl sm:text-2xl font-bold text-sky-800">2 <span class="text-xs font-semibold">min</span></p>
-            <p id="spaDrawerNextWalk" class="text-[10px] sm:text-xs text-sky-700 font-medium">to SJT (380m)</p>
+          <div class="p-3 bg-sky-50 rounded-2xl border border-sky-100">
+            <p class="text-[10px] uppercase font-bold text-sky-600">Next ETA</p>
+            <p id="spaDrawerEta" class="text-xl font-bold text-sky-700">2 <span class="text-xs font-semibold">min</span></p>
+            <p id="spaDrawerNextWalk" class="text-[10px] text-sky-600 font-medium">to SJT (380m)</p>
           </div>
         </div>
 
         <!-- Route Progression Stepper -->
-        <div aria-label="Upcoming Stop Progress">
+        <div>
           <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Route Progression &amp; Live Halts</span>
-            <button onclick="triggerToast('Viewing full schedule for Men\'s Express loop')" class="text-xs sm:text-sm font-bold text-sky-600 hover:underline">View All 6 Stops</button>
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Route Progression &amp; Live Halts</span>
+            <button onclick="triggerToast('Viewing full schedule for Men\'s Express loop')" class="text-xs font-bold text-sky-600 hover:underline">View All 6 Stops</button>
           </div>
           <div class="space-y-3 relative pl-4 border-l-2 border-slate-200 ml-3">
+            <!-- Stop 1 (Departed) -->
             <div class="relative">
-              <span class="w-3 h-3 rounded-full bg-slate-400 absolute -left-[23px] top-1 border-2 border-white" aria-hidden="true"></span>
-              <div class="flex items-center justify-between text-xs sm:text-sm text-slate-500">
+              <span class="w-3 h-3 rounded-full bg-slate-400 absolute -left-[23px] top-1 border-2 border-white"></span>
+              <div class="flex items-center justify-between text-xs text-slate-400">
                 <span class="line-through font-medium">Main Building (North Portico)</span>
-                <span class="material-symbols-outlined text-sm text-slate-400" aria-hidden="true">check_circle</span>
+                <span class="material-symbols-outlined text-sm">check_circle</span>
               </div>
-              <p class="text-[10px] sm:text-xs text-slate-500">Departed 2m ago</p>
+              <p class="text-[10px] text-slate-400">Departed 2m ago</p>
             </div>
-            <div class="relative bg-sky-50 -ml-2 p-2.5 rounded-xl border border-sky-200">
-              <span class="w-3.5 h-3.5 rounded-full bg-sky-600 absolute -left-[19px] top-3.5 border-2 border-white ring-2 ring-sky-300" aria-hidden="true"></span>
+            <!-- Stop 2 (Next Target) -->
+            <div class="relative bg-sky-50 -ml-2 p-2 rounded-xl border border-sky-200">
+              <span class="w-3.5 h-3.5 rounded-full bg-sky-600 absolute -left-[19px] top-3 border-2 border-white ring-2 ring-sky-300"></span>
               <div class="flex items-center justify-between">
-                <span class="text-xs sm:text-sm font-bold text-sky-900">🚏 SJT (Silver Jubilee Tower)</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] sm:text-xs font-bold bg-sky-600 text-white">NEXT</span>
+                <span class="text-xs font-bold text-sky-900">🚏 SJT (Silver Jubilee Tower)</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-600 text-white">NEXT</span>
               </div>
-              <p class="text-[11px] sm:text-xs text-sky-800 font-semibold mt-0.5">Arriving Next • ETA 5:42 PM (120m walk)</p>
+              <p class="text-[11px] text-sky-700 font-semibold mt-0.5">Arriving Next • ETA 5:42 PM (120m walk)</p>
             </div>
+            <!-- Stop 3 (Scheduled) -->
             <div class="relative">
-              <span class="w-3 h-3 rounded-full bg-slate-200 border-2 border-slate-400 absolute -left-[23px] top-1" aria-hidden="true"></span>
-              <div class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+              <span class="w-3 h-3 rounded-full bg-slate-200 border-2 border-slate-400 absolute -left-[23px] top-1"></span>
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
                 <span>Men's Hostels F/G Block</span>
-                <span class="text-[11px] sm:text-xs text-slate-500 font-normal">5:48 PM</span>
+                <span class="text-[11px] text-slate-400 font-normal">5:48 PM</span>
               </div>
-              <p class="text-[10px] sm:text-xs text-slate-500">Scheduled • in ~6 mins</p>
+              <p class="text-[10px] text-slate-400">Scheduled • in ~6 mins</p>
             </div>
           </div>
         </div>
 
         <!-- Dual Action Buttons -->
-        <div class="grid grid-cols-2 gap-2.5 sm:gap-4 pt-1">
-          <button id="navClosestStopBtn" onclick="navigateToClosestStopByRoad()" class="py-2.5 sm:py-3 px-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 font-bold text-xs sm:text-sm text-emerald-950 flex items-center justify-center gap-1.5 transition active:scale-95 touch-target shadow-sm">
-            <span class="material-symbols-outlined text-base sm:text-lg text-emerald-600" aria-hidden="true">directions_walk</span>
-            <span id="closestStopBtnLabel">Closest Stop (By Road)</span>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="walkToSjtSPA()" class="py-2.5 px-3 rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-800 flex items-center justify-center gap-1.5 hover:bg-slate-50 transition active:scale-95">
+            <span class="material-symbols-outlined text-base">directions_walk</span>
+            Walk to SJT (1.5 min)
           </button>
-          <button onclick="toggleQRModal()" class="py-2.5 sm:py-3 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20 transition active:scale-95 touch-target">
-            <span class="material-symbols-outlined text-base sm:text-lg" aria-hidden="true">qr_code_scanner</span>
+          <button onclick="toggleQRModal()" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20 transition active:scale-95">
+            <span class="material-symbols-outlined text-base">qr_code_scanner</span>
             Board (Show ₹20 Pass)
           </button>
         </div>
       </section>
     </div>
 
-    <!-- Bottom Navigation Bar (Persistent across tabs with responsive container alignment) -->
-    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 sm:py-2.5 w-full max-w-md sm:max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-8" aria-label="Main Navigation">
-      <div class="flex items-center justify-around">
-        <button id="navBtnPortal" onclick="switchTab('portal')" class="flex flex-col items-center justify-center text-sky-600 font-bold px-3 py-1 transition touch-target" aria-label="Portal Hub Tab">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">grid_view</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Portals</span>
+    <!-- Bottom Navigation Bar (Persistent across tabs) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 max-w-5xl mx-auto">
+      <div class="flex items-center justify-around px-2">
+        <button id="navBtnPortal" onclick="switchTab('portal')" class="flex flex-col items-center justify-center text-sky-600 font-bold px-2 py-1 transition">
+          <span class="material-symbols-outlined text-xl">home</span>
+          <span class="text-[10px] tracking-tight mt-0.5">Home</span>
         </button>
-        <button id="navBtnMap" onclick="switchTab('map')" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="Live Campus Map Tab">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">map</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Live Map</span>
+        <button id="navBtnMap" onclick="switchTab('map')" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
+          <span class="material-symbols-outlined text-xl">map</span>
+          <span class="text-[10px] tracking-tight mt-0.5">Map</span>
         </button>
-        <button onclick="switchTab('map'); setShuttleFilterSPA('all');" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="All Shuttles Filter">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">alt_route</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Corridors</span>
+        <button onclick="switchTab('all')" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
+          <span class="material-symbols-outlined text-xl">alt_route</span>
+          <span class="text-[10px] tracking-tight mt-0.5">Routes</span>
         </button>
-        <button onclick="toggleQRModal()" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="Digital Transit Pass">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">badge</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Pass</span>
+        <button onclick="toggleQRModal()" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
+          <span class="material-symbols-outlined text-xl">qr_code_2</span>
+          <span class="text-[10px] tracking-tight mt-0.5">Pass</span>
         </button>
-        <button onclick="toggleNotificationHubSPA()" class="flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target" aria-label="Campus Alerts">
-          <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">warning</span>
-          <span class="text-[10px] sm:text-xs tracking-tight mt-0.5">Alerts</span>
+        <button onclick="toggleNotificationHubSPA()" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
+          <span class="material-symbols-outlined text-xl">notifications</span>
+          <span class="text-[10px] tracking-tight mt-0.5">Alerts</span>
         </button>
       </div>
     </nav>
   </div>
 
   <!-- ======================================================== -->
-  <!-- FUNCTIONAL CONSOLES & MODALS (WCAG 2.1 AA ACCESSIBLE) -->
+  <!-- FUNCTIONAL CONSOLES & MODALS -->
   <!-- ======================================================== -->
 
-  <!-- 1. ROLE AUTHENTICATION MODAL (Phase 11 Security Guard) -->
-  <div id="roleAuthModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="roleAuthTitle">
-    <div class="bg-white rounded-3xl max-w-sm sm:max-w-md w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-      <button onclick="closeRoleAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200" aria-label="Close authentication modal">
-        <span class="material-symbols-outlined text-sm">close</span>
-      </button>
-
-      <div class="flex items-center gap-3">
-        <div id="roleAuthIconWrap" class="w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm">
-          <span id="roleAuthIcon" class="material-symbols-outlined text-2xl">lock</span>
-        </div>
-        <div>
-          <span id="roleAuthBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase">SECURITY VERIFICATION</span>
-          <h3 id="roleAuthTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">Institutional Access</h3>
-          <p id="roleAuthSubtitle" class="text-xs text-slate-500">Sign in with authorized credentials</p>
-        </div>
-      </div>
-
-      <!-- Error Alert Box -->
-      <div id="roleAuthErrorAlert" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-medium space-y-1" role="alert">
-        <p id="roleAuthErrorMessage" class="leading-snug">Access Denied: Invalid credentials.</p>
-      </div>
-
-      <!-- Dynamic Credential Form -->
-      <form id="roleAuthForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
-        <div id="authEmailGroup" class="space-y-1">
-          <label id="authEmailLabel" for="authEmailInput" class="text-xs font-bold text-slate-700">Official Institutional Email</label>
-          <input id="authEmailInput" type="email" placeholder="name@vit.ac.in" class="w-full text-xs sm:text-sm p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-sky-500 font-medium" />
-        </div>
-
-        <div id="authSecretGroup" class="space-y-1">
-          <label id="authSecretLabel" for="authSecretInput" class="text-xs font-bold text-slate-700">Security Key / PIN</label>
-          <input id="authSecretInput" type="password" placeholder="Enter PIN or Passkey" class="w-full text-xs sm:text-sm p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-sky-500 font-medium" />
-        </div>
-
-        <button type="submit" id="authSubmitBtn" class="w-full py-2.5 px-4 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95 shadow-md">
-          <span class="material-symbols-outlined text-sm">verified_user</span> Verify &amp; Launch Console
-        </button>
-      </form>
-
-      <!-- Fast Evaluation Quick-Test Shortcuts -->
-      <div class="pt-2 border-t border-slate-100">
-        <p class="text-[10px] uppercase font-bold text-slate-400 mb-1.5">Evaluation Credentials Shortcut</p>
-        <button id="quickFillAuthBtn" onclick="quickFillCredentials()" class="w-full py-2 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-[11px] sm:text-xs font-semibold text-slate-700 flex items-center justify-between transition">
-          <span id="quickFillAuthText">1-Tap Institutional Faculty Login</span>
-          <span class="material-symbols-outlined text-sm text-sky-600">bolt</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 2. USER PROFILE & SESSION MANAGER MODAL -->
-  <div id="userProfileModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="userProfileTitle">
-    <div class="bg-white rounded-3xl max-w-sm sm:max-w-md w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-      <button onclick="closeUserProfileModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200" aria-label="Close profile modal">
-        <span class="material-symbols-outlined text-sm">close</span>
-      </button>
-
-      <div class="flex items-center gap-3">
-        <div class="w-12 h-12 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center shadow-sm">
-          <span class="material-symbols-outlined text-2xl">account_circle</span>
-        </div>
-        <div>
-          <span id="profileRoleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 uppercase">STUDENT</span>
-          <h3 id="userProfileTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">Rushi Raj Meher</h3>
-          <p id="profileIdentifierText" class="text-xs text-slate-500 font-mono">21BCE1042@vitstudent.ac.in</p>
-        </div>
-      </div>
-
-      <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-1.5 text-xs sm:text-sm">
-        <div class="flex justify-between text-slate-600">
-          <span>Active Role:</span>
-          <span id="profileCurrentRoleText" class="font-bold text-slate-900">Student Transit Account</span>
-        </div>
-        <div class="flex justify-between text-slate-600">
-          <span>Security Token:</span>
-          <span class="font-mono text-emerald-600 font-bold">VALID • ENCRYPTED</span>
-        </div>
-        <div class="flex justify-between text-slate-600">
-          <span>Pass Validity:</span>
-          <span class="text-sky-700 font-bold">Semester Active</span>
-        </div>
-      </div>
-
-      <!-- Quick Persona Switcher -->
-      <div class="space-y-1.5">
-        <p class="text-[10px] uppercase font-bold text-slate-400">Switch Transit Persona</p>
-        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
-          <button onclick="switchTransitRole('student')" class="py-2 px-2.5 bg-sky-50 text-sky-700 border border-sky-200 rounded-xl hover:bg-sky-100 flex items-center justify-center gap-1 touch-target">
-            <span class="material-symbols-outlined text-sm">school</span> Student
-          </button>
-          <button onclick="switchTransitRole('faculty')" class="py-2 px-2.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl hover:bg-emerald-100 flex items-center justify-center gap-1 touch-target">
-            <span class="material-symbols-outlined text-sm">star</span> Faculty
-          </button>
-          <button onclick="switchTransitRole('driver')" class="py-2 px-2.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl hover:bg-amber-100 flex items-center justify-center gap-1 touch-target">
-            <span class="material-symbols-outlined text-sm">directions_car</span> Driver
-          </button>
-          <button onclick="switchTransitRole('admin')" class="py-2 px-2.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl hover:bg-rose-100 flex items-center justify-center gap-1 touch-target">
-            <span class="material-symbols-outlined text-sm">shield</span> Admin
-          </button>
-        </div>
-      </div>
-
-      <button onclick="signoutSession()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
-        <span class="material-symbols-outlined text-sm">logout</span> Reset Session &amp; Sign Out
-      </button>
-    </div>
-  </div>
-
-  <!-- 3. FACULTY MODAL -->
-  <div id="facultyModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="facultyModalTitle">
-    <div class="bg-white rounded-3xl max-w-sm sm:max-w-md w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-      <button onclick="closeFacultyModalSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200" aria-label="Close faculty console">
+  <!-- 1. FACULTY MODAL -->
+  <div id="facultyModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <button onclick="closeFacultyModalSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
         <span class="material-symbols-outlined text-sm">close</span>
       </button>
 
@@ -962,38 +795,38 @@
         </div>
         <div>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">VIP FAST-TRACK ACTIVE</span>
-          <h3 id="facultyModalTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">Faculty VIP Portal</h3>
-          <p id="facultyNameDisplay" class="text-xs text-slate-500">Dr. S. Ramanujan • FAC-8819</p>
+          <h3 class="text-base font-bold text-slate-900 leading-tight mt-0.5">Faculty VIP Portal</h3>
+          <p class="text-xs text-slate-500">Dr. S. Ramanujan • FAC-8819</p>
         </div>
       </div>
 
       <div class="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
-        <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-emerald-900">
+        <div class="flex items-center justify-between text-xs font-bold text-emerald-900">
           <span>Priority Corridor #201</span>
           <span class="text-emerald-700 font-mono">ON SCHEDULE</span>
         </div>
-        <p class="text-[11px] sm:text-xs text-emerald-800">Direct portico service connecting Main Building, SMV, Tech Tower &amp; PRP Block.</p>
-        <div class="flex items-center justify-between text-[11px] sm:text-xs pt-1 border-t border-emerald-200/60 font-semibold text-emerald-900">
+        <p class="text-[11px] text-emerald-800">Direct portico service connecting Main Building, SMV, Tech Tower &amp; PRP Block.</p>
+        <div class="flex items-center justify-between text-[11px] pt-1 border-t border-emerald-200/60 font-semibold text-emerald-900">
           <span>Next Departure at MB:</span>
           <span class="text-emerald-700 font-mono font-bold">~2 MIN</span>
         </div>
       </div>
 
       <div class="space-y-2">
-        <button id="vipPickupBtnSPA" onclick="requestVipPickupSPA()" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95 shadow-md shadow-emerald-600/20">
+        <button id="vipPickupBtnSPA" onclick="requestVipPickupSPA()" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 shadow-md shadow-emerald-600/20">
           <span class="material-symbols-outlined text-sm">hail</span> Request Priority Pickup at My Block
         </button>
-        <button onclick="toggleQRModal(); closeFacultyModalSPA();" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+        <button onclick="toggleQRModal(); closeFacultyModalSPA();" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
           <span class="material-symbols-outlined text-sm">qr_code_scanner</span> Show Faculty VIP Pass
         </button>
       </div>
     </div>
   </div>
 
-  <!-- 4. DRIVER CONSOLE MODAL -->
-  <div id="driverModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="driverModalTitle">
-    <div class="bg-white rounded-3xl max-w-sm sm:max-w-md w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-      <button onclick="closeDriverModalSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200" aria-label="Close driver console">
+  <!-- 2. DRIVER CONSOLE MODAL -->
+  <div id="driverModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <button onclick="closeDriverModalSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
         <span class="material-symbols-outlined text-sm">close</span>
       </button>
 
@@ -1003,49 +836,49 @@
         </div>
         <div>
           <span id="driverDutyBadgeSPA" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">ONLINE • BROADCASTING</span>
-          <h3 id="driverModalTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">Driver Console</h3>
-          <p id="driverNameDisplay" class="text-xs text-slate-500">Rajesh K. • Vehicle #101 (Men's Express)</p>
+          <h3 class="text-base font-bold text-slate-900 leading-tight mt-0.5">Driver Console</h3>
+          <p class="text-xs text-slate-500">Rajesh K. • Vehicle #101 (Men's Express)</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5 text-center text-xs sm:text-sm">
+      <div class="grid grid-cols-2 gap-2 text-center text-xs">
         <div class="p-3 bg-slate-50 border border-slate-100 rounded-2xl">
-          <p class="text-[10px] sm:text-xs uppercase font-bold text-slate-400">Current Speed</p>
-          <p id="driverLiveSpeedSPA" class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">22 km/h</p>
+          <p class="text-[10px] uppercase font-bold text-slate-400">Current Speed</p>
+          <p id="driverLiveSpeedSPA" class="text-xl font-bold text-slate-900 mt-0.5">22 km/h</p>
           <div class="flex gap-1 justify-center mt-2">
-            <button onclick="adjustDriverSpeedSPA(-2)" class="px-2.5 py-1 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300" aria-label="Decrease speed by 2">−2</button>
-            <button onclick="adjustDriverSpeedSPA(2)" class="px-2.5 py-1 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300" aria-label="Increase speed by 2">+2</button>
+            <button onclick="adjustDriverSpeedSPA(-2)" class="px-2 py-0.5 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300">−2</button>
+            <button onclick="adjustDriverSpeedSPA(2)" class="px-2 py-0.5 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300">+2</button>
           </div>
         </div>
 
         <div class="p-3 bg-slate-50 border border-slate-100 rounded-2xl">
-          <p class="text-[10px] sm:text-xs uppercase font-bold text-slate-400">Passenger Load</p>
-          <p id="driverPassengerCountSPA" class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">14 / 36</p>
+          <p class="text-[10px] uppercase font-bold text-slate-400">Passenger Load</p>
+          <p id="driverPassengerCountSPA" class="text-xl font-bold text-slate-900 mt-0.5">14 / 36</p>
           <div class="flex gap-1 justify-center mt-2">
-            <button onclick="adjustPassengersSPA(-1)" class="px-2.5 py-1 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300" aria-label="Decrease passenger count by 1">−1</button>
-            <button onclick="adjustPassengersSPA(1)" class="px-2.5 py-1 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300" aria-label="Increase passenger count by 1">+1</button>
+            <button onclick="adjustPassengersSPA(-1)" class="px-2 py-0.5 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300">−1</button>
+            <button onclick="adjustPassengersSPA(1)" class="px-2 py-0.5 bg-slate-200 rounded text-slate-700 font-bold hover:bg-slate-300">+1</button>
           </div>
         </div>
       </div>
 
       <div class="space-y-2">
-        <button id="dutyToggleBtnSPA" onclick="toggleDriverDutySPA()" class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+        <button id="dutyToggleBtnSPA" onclick="toggleDriverDutySPA()" class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
           <span class="material-symbols-outlined text-sm">pause_circle</span> Toggle Shift Duty (Take Break)
         </button>
-        <button onclick="announceStopSPA()" class="w-full py-2.5 px-4 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+        <button onclick="announceStopSPA()" class="w-full py-2.5 px-4 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
           <span class="material-symbols-outlined text-sm">campaign</span> Announce Arrival: SJT Portico
         </button>
-        <button onclick="triggerEmergencySOSSPA()" class="w-full py-2.5 px-4 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+        <button onclick="triggerEmergencySOSSPA()" class="w-full py-2.5 px-4 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
           <span class="material-symbols-outlined text-sm">warning</span> Emergency Breakdown / SOS Alert
         </button>
       </div>
     </div>
   </div>
 
-  <!-- 5. ADMIN OPERATIONS MODAL -->
-  <div id="adminModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
-    <div class="bg-white rounded-3xl max-w-sm sm:max-w-md w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-      <button onclick="closeAdminModalSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200" aria-label="Close admin operations console">
+  <!-- 3. ADMIN OPERATIONS MODAL -->
+  <div id="adminModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <button onclick="closeAdminModalSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
         <span class="material-symbols-outlined text-sm">close</span>
       </button>
 
@@ -1055,83 +888,77 @@
         </div>
         <div>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 uppercase">TRANSIT OPS DISPATCH</span>
-          <h3 id="adminModalTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">Admin Control Hub</h3>
+          <h3 class="text-base font-bold text-slate-900 leading-tight mt-0.5">Admin Control Hub</h3>
           <p class="text-xs text-slate-500">Fleet Operations &amp; Route Audit</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 text-center text-xs sm:text-sm">
-        <div class="p-2.5 sm:p-3 bg-slate-50 border border-slate-100 rounded-xl">
-          <p class="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400">Total Fleet</p>
-          <p class="text-sm sm:text-base font-bold text-slate-900">8 Units</p>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
+          <p class="text-[9px] uppercase font-bold text-slate-400">Total Fleet</p>
+          <p class="text-sm font-bold text-slate-900">8 Units</p>
         </div>
-        <div class="p-2.5 sm:p-3 bg-slate-50 border border-slate-100 rounded-xl">
-          <p class="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400">Active Duty</p>
-          <p class="text-sm sm:text-base font-bold text-emerald-600">3 Shuttles</p>
+        <div class="p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
+          <p class="text-[9px] uppercase font-bold text-slate-400">Active Duty</p>
+          <p class="text-sm font-bold text-emerald-600">3 Shuttles</p>
         </div>
-        <div class="p-2.5 sm:p-3 bg-slate-50 border border-slate-100 rounded-xl">
-          <p class="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400">On-Time %</p>
-          <p class="text-sm sm:text-base font-bold text-sky-600">99.4%</p>
+        <div class="p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
+          <p class="text-[9px] uppercase font-bold text-slate-400">On-Time %</p>
+          <p class="text-sm font-bold text-sky-600">99.4%</p>
         </div>
       </div>
 
       <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-        <div class="flex items-center justify-between text-xs sm:text-sm">
+        <div class="flex items-center justify-between text-xs">
           <div>
             <p class="font-bold text-slate-800">Evening Peak Headway (4m)</p>
-            <p class="text-[10px] sm:text-xs text-slate-500">Auto-dispatch reserve fleet</p>
+            <p class="text-[10px] text-slate-500">Auto-dispatch reserve fleet</p>
           </div>
-          <button id="adminPeakBtnSPA" onclick="togglePeakSPA()" class="px-3 py-1 bg-emerald-600 text-white rounded-lg font-bold text-xs" aria-label="Toggle peak headway boost">
+          <button id="adminPeakBtnSPA" onclick="togglePeakSPA()" class="px-3 py-1 bg-emerald-600 text-white rounded-lg font-bold text-xs">
             ENABLED
           </button>
         </div>
 
-        <div class="flex items-center justify-between text-xs sm:text-sm pt-2 border-t border-slate-200">
+        <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200">
           <div>
             <p class="font-bold text-slate-800">TT Portico Turnaround Detour</p>
-            <p class="text-[10px] sm:text-xs text-slate-500">Symposium walkway block</p>
+            <p class="text-[10px] text-slate-500">Symposium walkway block</p>
           </div>
-          <button id="adminDetourBtnSPA" onclick="toggleDetourSPA()" class="px-3 py-1 bg-rose-600 text-white rounded-lg font-bold text-xs" aria-label="Toggle detour status">
+          <button id="adminDetourBtnSPA" onclick="toggleDetourSPA()" class="px-3 py-1 bg-rose-600 text-white rounded-lg font-bold text-xs">
             ACTIVE
           </button>
         </div>
       </div>
 
-      <!-- Broadcast Live Bulletin Form with Validation -->
+      <!-- Broadcast Live Bulletin -->
       <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-        <p class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+        <p class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
           <span class="material-symbols-outlined text-sm text-sky-600">podcasts</span> Broadcast Passenger Bulletin
         </p>
-        <div class="space-y-1">
-          <label for="broadcastTitleSPA" class="sr-only">Bulletin Title</label>
-          <input id="broadcastTitleSPA" type="text" placeholder="Bulletin Title (e.g., Rain Speed Protocol)" class="w-full text-xs sm:text-sm p-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500" />
-        </div>
-        <div class="space-y-1">
-          <label for="broadcastMsgSPA" class="sr-only">Announcement details</label>
-          <textarea id="broadcastMsgSPA" rows="2" placeholder="Announcement details..." class="w-full text-xs sm:text-sm p-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500"></textarea>
-        </div>
-        <button onclick="broadcastAdminBulletinSPA()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+        <input id="broadcastTitleSPA" type="text" placeholder="Bulletin Title (e.g., Rain Speed Protocol)" class="w-full text-xs p-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500" />
+        <textarea id="broadcastMsgSPA" rows="2" placeholder="Announcement details..." class="w-full text-xs p-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500"></textarea>
+        <button onclick="broadcastAdminBulletinSPA()" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
           <span class="material-symbols-outlined text-sm">send</span> Broadcast to All Mobile Portals
         </button>
       </div>
     </div>
   </div>
 
-  <!-- 6. NOTIFICATIONS HUB MODAL -->
-  <div id="notifHubModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="bulletinModalTitle">
-    <div class="bg-white rounded-3xl max-w-sm sm:max-w-md w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-      <button onclick="toggleNotificationHubSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200" aria-label="Close notification hub">
+  <!-- 4. NOTIFICATIONS HUB MODAL -->
+  <div id="notifHubModalSPA" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <button onclick="toggleNotificationHubSPA()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
         <span class="material-symbols-outlined text-sm">close</span>
       </button>
 
       <div class="flex items-center justify-between pr-8">
         <div>
-          <h3 id="bulletinModalTitle" class="text-base sm:text-lg font-bold text-slate-900">Campus Transit Bulletins</h3>
+          <h3 class="text-base font-bold text-slate-900">Campus Transit Bulletins</h3>
           <p class="text-xs text-slate-500">Live operational &amp; corridor alerts</p>
         </div>
       </div>
 
-      <div class="flex gap-1.5 text-[11px] sm:text-xs font-semibold border-b border-slate-100 pb-2">
+      <div class="flex gap-1.5 text-[11px] font-semibold border-b border-slate-100 pb-2">
         <button onclick="triggerToast('Viewing all alerts')" class="px-2.5 py-1 bg-sky-100 text-sky-700 rounded-lg font-bold">All</button>
         <button onclick="triggerToast('Viewing fleet alerts')" class="px-2.5 py-1 text-slate-500 hover:bg-slate-100 rounded-lg">Fleet</button>
         <button onclick="triggerToast('Viewing detours')" class="px-2.5 py-1 text-slate-500 hover:bg-slate-100 rounded-lg">Detours</button>
@@ -1164,27 +991,27 @@
         </div>
       </div>
 
-      <button onclick="toggleNotificationHubSPA()" class="w-full py-2.5 bg-slate-900 text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-slate-800 transition">
+      <button onclick="toggleNotificationHubSPA()" class="w-full py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition">
         Close Bulletins
       </button>
     </div>
   </div>
 
-  <!-- 7. UNIFIED QR BOARDING PASS MODAL -->
-  <div id="unifiedQrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="spaQrTitle">
-    <div class="bg-white rounded-3xl max-w-sm sm:max-w-md w-full p-6 text-center space-y-4 shadow-2xl relative">
-      <button onclick="toggleQRModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200" aria-label="Close QR modal">
+  <!-- QR Modal -->
+  <div id="unifiedQrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl relative">
+      <button onclick="toggleQRModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
         <span class="material-symbols-outlined text-sm">close</span>
       </button>
-      <div class="w-12 h-12 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto" aria-hidden="true">
+      <div class="w-12 h-12 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto">
         <span class="material-symbols-outlined text-2xl">qr_code_2</span>
       </div>
       <div>
-        <h3 id="spaQrTitle" class="text-base sm:text-lg font-bold text-slate-900">Digital Transit Pass</h3>
-        <p id="spaQrSub" class="text-xs text-slate-500">Scan at shuttle door NFC / Optical Reader</p>
+        <h3 id="spaQrTitle" class="text-base font-bold text-slate-900">Digital Transit Pass</h3><p data-trip class="tripSummary">Demo pass</p>
+        <p id="spaQrSub" class="text-xs text-slate-500">Demo only · Not valid for boarding</p>
       </div>
       <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center justify-center">
-        <svg class="w-44 h-44 sm:w-48 sm:h-48" viewBox="0 0 100 100" fill="currentColor" aria-label="Transit Boarding Pass QR Code" role="img">
+        <svg class="w-44 h-44" viewBox="0 0 100 100" fill="currentColor">
           <rect x="5" y="5" width="30" height="30" rx="3" fill="#0284c7" />
           <rect x="9" y="9" width="22" height="22" rx="2" fill="#ffffff" />
           <rect x="13" y="13" width="14" height="14" rx="1" fill="#0284c7" />
@@ -1217,384 +1044,24 @@
         <span id="spaQrCodeText" class="text-[11px] font-mono text-slate-500 font-bold mt-2">ID: VIT-21BCE1042-SJT</span>
       </div>
       <div class="flex items-center justify-between text-xs px-2">
-        <span class="text-slate-500">Security Auto-refresh:</span>
+        <span class="text-slate-500">Auto-refresh token:</span>
         <span class="text-emerald-600 font-bold font-mono">14s</span>
       </div>
-      <button onclick="toggleQRModal()" class="w-full py-2.5 bg-sky-600 text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-sky-700 transition">
+      <button onclick="toggleQRModal()" class="w-full py-2.5 bg-sky-600 text-white rounded-xl text-xs font-bold hover:bg-sky-700 transition">
         Done
       </button>
     </div>
   </div>
 
-  <!-- Floating Toast Notification (Accessible Live Region) -->
-  <div id="appToast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 max-w-xs sm:max-w-sm w-full" role="status" aria-live="polite">
-    <span class="material-symbols-outlined text-base text-sky-400" aria-hidden="true">info</span>
+  <!-- Floating Toast Notification -->
+  <div id="appToast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 max-w-xs w-full">
+    <span class="material-symbols-outlined text-base text-sky-400">info</span>
     <span id="appToastText" class="flex-1">Notification</span>
-    <button onclick="hideAppToast()" aria-label="Dismiss message"><span class="material-symbols-outlined text-sm text-slate-400">close</span></button>
+    <button onclick="hideAppToast()"><span class="material-symbols-outlined text-sm text-slate-400">close</span></button>
   </div>
 
   <script>
-    // ══════════════════════════════════════════════════════
-    // 🛡️ AUTHENTICATION & SESSION MANAGEMENT
-    // ══════════════════════════════════════════════════════
-    const transitAuth = {
-      defaultUser: {
-        role: 'student',
-        name: 'Rushi Raj Meher',
-        identifier: '21BCE1042@vitstudent.ac.in',
-        id: '21BCE1042',
-        token: 'auth_jwt_simulated_std_2026'
-      },
-      currentSession: null,
-
-      init() {
-        try {
-          const stored = localStorage.getItem('vit_transit_session');
-          if (stored) {
-            this.currentSession = JSON.parse(stored);
-          } else {
-            this.currentSession = { ...this.defaultUser };
-            localStorage.setItem('vit_transit_session', JSON.stringify(this.currentSession));
-          }
-        } catch (_) {
-          this.currentSession = { ...this.defaultUser };
-        }
-        this.updateUI();
-      },
-
-      getSession() {
-        return this.currentSession || this.defaultUser;
-      },
-
-      setSession(session) {
-        this.currentSession = session;
-        try {
-          localStorage.setItem('vit_transit_session', JSON.stringify(session));
-        } catch (_) {}
-        this.updateUI();
-      },
-
-      hasRole(targetRole) {
-        if (!this.currentSession) return false;
-        if (this.currentSession.role === 'admin') return true; // Admin has universal access
-        return this.currentSession.role === targetRole;
-      },
-
-      updateUI() {
-        const session = this.getSession();
-        const role = (session.role || 'student').toUpperCase();
-        
-        // Update header role pill
-        const rolePill = document.getElementById('roleBadgePortal');
-        if (rolePill) {
-          rolePill.textContent = role;
-          if (role === 'ADMIN') {
-            rolePill.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 bg-rose-100 text-rose-800 text-[11px] sm:text-xs font-bold rounded-lg border border-rose-200 cursor-pointer transition hover:bg-rose-200';
-          } else if (role === 'FACULTY') {
-            rolePill.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 bg-emerald-100 text-emerald-800 text-[11px] sm:text-xs font-bold rounded-lg border border-emerald-200 cursor-pointer transition hover:bg-emerald-200';
-          } else if (role === 'DRIVER') {
-            rolePill.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 bg-amber-100 text-amber-800 text-[11px] sm:text-xs font-bold rounded-lg border border-amber-200 cursor-pointer transition hover:bg-amber-200';
-          } else {
-            rolePill.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 bg-sky-100 text-sky-800 text-[11px] sm:text-xs font-bold rounded-lg border border-sky-200 cursor-pointer transition hover:bg-sky-200';
-          }
-        }
-
-        // Update profile modal fields
-        const profBadge = document.getElementById('profileRoleBadge');
-        if (profBadge) profBadge.textContent = role;
-        const profTitle = document.getElementById('userProfileTitle');
-        if (profTitle) profTitle.textContent = session.name;
-        const profId = document.getElementById('profileIdentifierText');
-        if (profId) profId.textContent = session.identifier;
-        const profRoleDesc = document.getElementById('profileCurrentRoleText');
-        if (profRoleDesc) profRoleDesc.textContent = `${role} Verified Account`;
-
-        // Update pass holder text
-        const passText = document.getElementById('portalPassHolderText');
-        if (passText) passText.textContent = `${session.name} • ${session.id || 'VIT-VERIFIED'} • #VIT-PASS-2026`;
-      }
-    };
-
-    let pendingAuthRole = null;
-    let pendingAuthCallback = null;
-
-    function requireRole(targetRole, callback) {
-      if (transitAuth.hasRole(targetRole)) {
-        callback();
-      } else {
-        openRoleAuthModal(targetRole, callback);
-      }
-    }
-
-    function openRoleAuthModal(role, callback) {
-      pendingAuthRole = role;
-      pendingAuthCallback = callback;
-
-      const modal = document.getElementById('roleAuthModal');
-      const icon = document.getElementById('roleAuthIcon');
-      const iconWrap = document.getElementById('roleAuthIconWrap');
-      const badge = document.getElementById('roleAuthBadge');
-      const title = document.getElementById('roleAuthTitle');
-      const sub = document.getElementById('roleAuthSubtitle');
-      const errAlert = document.getElementById('roleAuthErrorAlert');
-      const emailGroup = document.getElementById('authEmailGroup');
-      const secretGroup = document.getElementById('authSecretGroup');
-      const emailInput = document.getElementById('authEmailInput');
-      const secretInput = document.getElementById('authSecretInput');
-      const quickFillText = document.getElementById('quickFillAuthText');
-
-      errAlert.classList.add('hidden');
-      emailInput.value = '';
-      secretInput.value = '';
-
-      if (role === 'faculty') {
-        icon.textContent = 'star';
-        iconWrap.className = 'w-12 h-12 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center shadow-sm';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200';
-        badge.textContent = 'FACULTY GEOFENCE ACCESS';
-        title.textContent = 'Faculty Transit Verification';
-        sub.textContent = 'Requires official @vit.ac.in institutional email';
-        emailGroup.classList.remove('hidden');
-        secretGroup.classList.remove('hidden');
-        document.getElementById('authEmailLabel').textContent = 'Official VIT Faculty Email (@vit.ac.in)';
-        document.getElementById('authSecretLabel').textContent = 'Staff Portal Password / OTP';
-        emailInput.placeholder = 'dr.raman@vit.ac.in';
-        secretInput.placeholder = 'Enter staff password';
-        quickFillText.textContent = '1-Tap Faculty Login (Dr. Raman • @vit.ac.in)';
-      } else if (role === 'driver') {
-        icon.textContent = 'directions_car';
-        iconWrap.className = 'w-12 h-12 bg-amber-100 text-amber-700 rounded-2xl flex items-center justify-center shadow-sm';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-50 text-amber-900 border border-amber-200';
-        badge.textContent = 'DRIVER DISPATCH TERMINAL';
-        title.textContent = 'Driver Authentication';
-        sub.textContent = 'Requires Driver ID & Security PIN (1010)';
-        emailGroup.classList.remove('hidden');
-        secretGroup.classList.remove('hidden');
-        document.getElementById('authEmailLabel').textContent = 'Driver Badge ID';
-        document.getElementById('authSecretLabel').textContent = 'Security PIN';
-        emailInput.placeholder = 'DRV-101';
-        secretInput.placeholder = '4-digit PIN (Default: 1010)';
-        quickFillText.textContent = '1-Tap Driver Login (Rajesh K. • DRV-101 / 1010)';
-      } else if (role === 'admin') {
-        icon.textContent = 'shield';
-        iconWrap.className = 'w-12 h-12 bg-rose-100 text-rose-700 rounded-2xl flex items-center justify-center shadow-sm';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-50 text-rose-900 border border-rose-200';
-        badge.textContent = 'OPERATIONS CONTROL ACCESS';
-        title.textContent = 'Transit Administrator Login';
-        sub.textContent = 'Requires Master Operations Security Key';
-        emailGroup.classList.add('hidden');
-        secretGroup.classList.remove('hidden');
-        document.getElementById('authSecretLabel').textContent = 'Master Admin Security Key';
-        secretInput.placeholder = 'Security Key (Default: admin2026)';
-        quickFillText.textContent = '1-Tap Transit Ops Controller Login';
-      }
-
-      modal.classList.remove('hidden');
-    }
-
-    function closeRoleAuthModal() {
-      document.getElementById('roleAuthModal').classList.add('hidden');
-      pendingAuthRole = null;
-      pendingAuthCallback = null;
-    }
-
-    function quickFillCredentials() {
-      const emailInput = document.getElementById('authEmailInput');
-      const secretInput = document.getElementById('authSecretInput');
-      if (pendingAuthRole === 'faculty') {
-        emailInput.value = 'dr.raman@vit.ac.in';
-        secretInput.value = 'vitfaculty2026';
-      } else if (pendingAuthRole === 'driver') {
-        emailInput.value = 'DRV-101';
-        secretInput.value = '1010';
-      } else if (pendingAuthRole === 'admin') {
-        secretInput.value = 'admin2026';
-      }
-      triggerToast('Filled authorized verification credentials');
-    }
-
-    function handleAuthSubmit(e) {
-      e.preventDefault();
-      const errAlert = document.getElementById('roleAuthErrorAlert');
-      const errMsg = document.getElementById('roleAuthErrorMessage');
-      const email = document.getElementById('authEmailInput').value.trim();
-      const secret = document.getElementById('authSecretInput').value.trim();
-
-      errAlert.classList.add('hidden');
-
-      if (pendingAuthRole === 'faculty') {
-        if (!email.toLowerCase().endsWith('@vit.ac.in')) {
-          errAlert.classList.remove('hidden');
-          errMsg.textContent = 'Access Denied: Faculty corridor requires verified institutional email ending in @vit.ac.in (students and non-VIT domains are prohibited).';
-          return;
-        }
-        if (!secret) {
-          errAlert.classList.remove('hidden');
-          errMsg.textContent = 'Password / Security verification code cannot be blank.';
-          return;
-        }
-        transitAuth.setSession({
-          role: 'faculty',
-          name: 'Dr. C. Raman',
-          identifier: email,
-          id: 'FAC-8819',
-          token: 'jwt_faculty_auth_token_verified'
-        });
-        triggerToast('✅ Verified Faculty Credentials: VIP Access Granted');
-      } else if (pendingAuthRole === 'driver') {
-        if (secret !== '1010' && secret !== 'admin2026') {
-          errAlert.classList.remove('hidden');
-          errMsg.textContent = 'Invalid Driver Security PIN. Correct PIN is 1010.';
-          return;
-        }
-        transitAuth.setSession({
-          role: 'driver',
-          name: 'Rajesh Kumar',
-          identifier: email || 'DRV-101',
-          id: 'DRV-101',
-          token: 'jwt_driver_auth_token_verified'
-        });
-        triggerToast('✅ Verified Driver: Telemetry Broadcast Enabled');
-      } else if (pendingAuthRole === 'admin') {
-        if (secret !== 'admin2026') {
-          errAlert.classList.remove('hidden');
-          errMsg.textContent = 'Invalid Admin Passkey. Access rejected by Transit Operations.';
-          return;
-        }
-        transitAuth.setSession({
-          role: 'admin',
-          name: 'Transit Operations Controller',
-          identifier: 'transit-ops@vit.ac.in',
-          id: 'ADMIN-OPS-01',
-          token: 'jwt_admin_auth_token_verified'
-        });
-        triggerToast('✅ Verified Admin: Full Transit Operations Unlocked');
-      }
-
-      const cb = pendingAuthCallback;
-      closeRoleAuthModal();
-      if (typeof cb === 'function') {
-        cb();
-      }
-    }
-
-    function openUserProfileModal() {
-      transitAuth.updateUI();
-      document.getElementById('userProfileModal').classList.remove('hidden');
-    }
-
-    function closeUserProfileModal() {
-      document.getElementById('userProfileModal').classList.add('hidden');
-    }
-
-    function switchTransitRole(role) {
-      if (role === 'student') {
-        transitAuth.setSession({ ...transitAuth.defaultUser });
-        triggerToast('Switched to Student Transit Account');
-        closeUserProfileModal();
-      } else {
-        closeUserProfileModal();
-        requireRole(role, () => {
-          if (role === 'faculty') openFacultyModalSPA();
-          else if (role === 'driver') openDriverModalSPA();
-          else if (role === 'admin') openAdminModalSPA();
-        });
-      }
-    }
-
-    function signoutSession() {
-      transitAuth.setSession({ ...transitAuth.defaultUser });
-      closeUserProfileModal();
-      triggerToast('Session invalidated. Reverted to standard student mode.');
-    }
-
-    // Modal openers wrapped with permission verification
-    function openFacultyModalSPA() {
-      requireRole('faculty', () => {
-        document.getElementById('facultyModalSPA').classList.remove('hidden');
-      });
-    }
-
-    function closeFacultyModalSPA() {
-      document.getElementById('facultyModalSPA').classList.add('hidden');
-    }
-
-    function openDriverModalSPA() {
-      requireRole('driver', () => {
-        document.getElementById('driverModalSPA').classList.remove('hidden');
-      });
-    }
-
-    function closeDriverModalSPA() {
-      document.getElementById('driverModalSPA').classList.add('hidden');
-    }
-
-    function openAdminModalSPA() {
-      requireRole('admin', () => {
-        document.getElementById('adminModalSPA').classList.remove('hidden');
-      });
-    }
-
-    function closeAdminModalSPA() {
-      document.getElementById('adminModalSPA').classList.add('hidden');
-    }
-
-    function closeAllModals() {
-      document.getElementById('roleAuthModal').classList.add('hidden');
-      document.getElementById('userProfileModal').classList.add('hidden');
-      document.getElementById('facultyModalSPA').classList.add('hidden');
-      document.getElementById('driverModalSPA').classList.add('hidden');
-      document.getElementById('adminModalSPA').classList.add('hidden');
-      document.getElementById('notifHubModalSPA').classList.add('hidden');
-      document.getElementById('unifiedQrModal').classList.add('hidden');
-    }
-
-    // Keyboard ESC key closes any open modal (WCAG Requirement)
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeAllModals();
-      }
-    });
-
-    // ══════════════════════════════════════════════════════
-    // 🌐 NETWORK RESILIENCE & OFFLINE DETECTION
-    // ══════════════════════════════════════════════════════
-    function updateNetworkStatus() {
-      const banner = document.getElementById('networkOfflineBanner');
-      if (!navigator.onLine) {
-        if (banner) banner.classList.remove('hidden');
-        triggerToast('⚠️ Offline Mode: On-device simulation active');
-      } else {
-        if (banner) banner.classList.add('hidden');
-      }
-    }
-
-    function dismissOfflineBanner() {
-      const banner = document.getElementById('networkOfflineBanner');
-      if (banner) banner.classList.add('hidden');
-    }
-
-    window.addEventListener('online', () => {
-      updateNetworkStatus();
-      triggerToast('🌐 Connection Restored: Live transit network online');
-    });
-
-    window.addEventListener('offline', () => {
-      updateNetworkStatus();
-    });
-
-    // Global Error Boundary (Prevents crashing and logs safely)
-    window.addEventListener('error', (event) => {
-      console.warn('[Handled Error]', event.message);
-    });
-
-    window.addEventListener('unhandledrejection', (event) => {
-      console.warn('[Handled Rejection]', event.reason);
-    });
-
-    // ══════════════════════════════════════════════════════
-    // 📱 TAB & ROUTING LOGIC
-    // ══════════════════════════════════════════════════════
+    // Tab switching logic
     function switchTab(tab) {
       const tabPortal = document.getElementById('tab-portal');
       const tabMap = document.getElementById('tab-map');
@@ -1604,31 +1071,24 @@
       if (tab === 'portal') {
         tabPortal.classList.remove('hidden');
         tabMap.classList.add('hidden');
-        navBtnPortal.className = 'flex flex-col items-center justify-center text-sky-600 font-bold px-3 py-1 transition touch-target';
-        navBtnMap.className = 'flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (tab === 'map') {
+        navBtnPortal.className = 'flex flex-col items-center justify-center text-sky-600 font-bold px-2 py-1 transition';
+        navBtnMap.className = 'flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition';
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } else if (tab === 'map' || tab === 'all') {
         tabPortal.classList.add('hidden');
         tabMap.classList.remove('hidden');
-        navBtnMap.className = 'flex flex-col items-center justify-center text-sky-600 font-bold px-3 py-1 transition touch-target';
-        navBtnPortal.className = 'flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 font-medium px-3 py-1 transition touch-target';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        navBtnMap.className = 'flex flex-col items-center justify-center text-sky-600 font-bold px-2 py-1 transition';
+        navBtnPortal.className = 'flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition';
+        window.scrollTo({ top: 0, behavior: 'instant' });
         
         setTimeout(() => {
           if (window.mapSPAInstance) {
             window.mapSPAInstance.invalidateSize();
+            setShuttleFilterSPA(tab === 'all' ? 'all' : currentShuttleSPA);
+            
           }
-        }, 120);
+        }, 16);
       }
-    }
-
-    function selectPortalRoute(busId, speed, stop, eta, crowding) {
-      document.getElementById('portalBusId').textContent = '#' + escapeHtml(busId);
-      document.getElementById('portalSpeed').textContent = escapeHtml(speed);
-      document.getElementById('portalStop').textContent = escapeHtml(stop);
-      document.getElementById('portalEta').textContent = escapeHtml(eta);
-      document.getElementById('portalCrowdStatus').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span> ${escapeHtml(crowding)}`;
-      triggerToast(`Selected Bus #${busId} • ${stop} in ${eta}`);
     }
 
     // Pass countdown
@@ -1654,7 +1114,7 @@
     let spaMarkers = {};
     let userMarkerSPA = null;
 
-    let userLocationSPA = { lat: 12.971420, lng: 79.163200 }; // Default SJT Center
+    let userLocationSPA = { lat: 12.971420, lng: 79.163200 };
 
     const spaBusProfiles = {
       '101': {
@@ -1666,7 +1126,7 @@
         seats: '14/36 Seats',
         eta: '2',
         nextStop: 'to SJT (380m)',
-        color: '#0284c7',
+        color: '#c78500',
         tag: 'Bus 101 • 22 km/h',
         nextPill: '➔ Next: SJT (2m)',
         lat: 12.9712,
@@ -1681,7 +1141,7 @@
         seats: '24/36 Seats',
         eta: '4',
         nextStop: 'to Ladies Hostels (520m)',
-        color: '#ec4899',
+        color: '#de6037',
         tag: 'Bus 102 • 18 km/h',
         nextPill: '➔ Next: LH Portico (4m)',
         lat: 12.9690,
@@ -1696,13 +1156,19 @@
         seats: '4/18 Seats',
         eta: '1',
         nextStop: 'to Tech Tower (180m)',
-        color: '#059669',
+        color: '#00896b',
         tag: 'Shuttle 201 • 25 km/h',
         nextPill: '➔ Next: Tech Tower (1m)',
         lat: 12.9702,
         lng: 79.1588
       }
     };
+    function selectPortalRoute(id) {
+      currentShuttleSPA = id;
+      window.displayRoute?.(String(id));
+    }
+    
+
 
     const spaStops = [
       { name: "Main Gate 1 (Katpadi)", lat: 12.968634, lng: 79.156367, icon: "🚪" },
@@ -1715,7 +1181,7 @@
 
     const spaRoutes = {
       '101': {
-        color: '#0284c7',
+        color: '#c78500',
         coords: [
           [12.968634, 79.156367],
           [12.969800, 79.157800],
@@ -1728,7 +1194,7 @@
         ]
       },
       '102': {
-        color: '#ec4899',
+        color: '#de6037',
         coords: [
           [12.968256, 79.159605],
           [12.969718, 79.158588],
@@ -1739,7 +1205,7 @@
         ]
       },
       '201': {
-        color: '#059669',
+        color: '#00896b',
         coords: [
           [12.968634, 79.156367],
           [12.968807, 79.156940],
@@ -1759,8 +1225,8 @@
           className: '',
           html: `
             <div class="user-puck-wrap">
-              <div class="user-puck-radar" aria-hidden="true"></div>
-              <div class="user-puck-center" aria-hidden="true"></div>
+              <div class="user-puck-radar"></div>
+              <div class="user-puck-center"></div>
               <div class="user-puck-tag">📍 You Are Here</div>
             </div>
           `,
@@ -1781,38 +1247,11 @@
       }
     }
 
-    // ══════════════════════════════════════════════════════
-    // 🚀 120HZ SUB-PIXEL FLOATING POINT LEAFLET COMPOSITOR
-    // Removes Leaflet's built-in .round() pixel quantization to enable
-    // continuous sub-pixel hardware floating-point GPU interpolation
-    // ══════════════════════════════════════════════════════
-    if (typeof L !== 'undefined' && L.Marker) {
-      L.Marker.prototype.update = function () {
-        if (this._icon && this._map) {
-          var pos = this._map.latLngToLayerPoint(this._latlng); // Continuous sub-pixel (no .round() snapping)
-          this._setPos(pos);
-        }
-        if (this._shadow && this._map) {
-          var pos = this._map.latLngToLayerPoint(this._latlng);
-          this._setPos(pos);
-        }
-        this._setZIndex(this.options.zIndexOffset);
-      };
-    }
-
-
-
     function initGoogleMapsSPA() {
       if (mapSPA) return;
       mapSPA = L.map('mapSPA', {
         zoomControl: false,
-        attributionControl: true,
-        inertia: true,
-        inertiaDeceleration: 3000,
-        inertiaMaxSpeed: 2000,
-        zoomAnimation: true,
-        fadeAnimation: true,
-        markerZoomAnimation: true
+        attributionControl: true
       }).setView([12.9718, 79.1625], 16.2);
       window.mapSPAInstance = mapSPA;
 
@@ -1821,11 +1260,6 @@
         maxZoom: 20,
         attribution: '© Google Maps • VIT Vellore'
       }).addTo(mapSPA);
-
-      // Tile error resilience
-      googleLayerSPA.on('tileerror', function() {
-        console.warn('[Map Engine] Google Maps tile load delayed or blocked.');
-      });
 
       Object.keys(spaRoutes).forEach(id => {
         const r = spaRoutes[id];
@@ -1840,16 +1274,17 @@
       spaStops.forEach(s => {
         const stopIcon = L.divIcon({
           className: '',
-          html: `<div style="transform:translate(-50%, -50%); display:flex; align-items:center; gap:3px; background:white; padding:2px 6px; border-radius:12px; border:1px solid #cbd5e1; box-shadow:0 2px 6px rgba(0,0,0,0.15); white-space:nowrap; cursor:pointer;" role="button" aria-label="Campus Stop: ${escapeHtml(s.name)}">
-            <span style="font-size:11px;" aria-hidden="true">${s.icon}</span>
-            <span style="font-size:10px; font-weight:700; color:#0f172a;">${escapeHtml(s.name.split('(')[0].trim())}</span>
+          html: `<div style="transform:translate(-50%, -50%); display:flex; align-items:center; gap:3px; background:white; padding:2px 6px; border-radius:12px; border:1px solid #cbd5e1; box-shadow:0 2px 6px rgba(0,0,0,0.15); white-space:nowrap; cursor:pointer;">
+            <span style="font-size:11px;">${s.icon}</span>
+            <span style="font-size:10px; font-weight:700; color:#0f172a;">${s.name.split('(')[0].trim()}</span>
           </div>`,
           iconSize: [0, 0]
         });
         const m = L.marker([s.lat, s.lng], { icon: stopIcon }).addTo(mapSPA);
         m.on('click', () => {
           document.getElementById('searchInputSPA').value = s.name;
-          navigateToSpecificStopByRoad(s.name);
+          triggerToast(`Selected stop: ${s.name}`);
+          mapSPA.flyTo([s.lat, s.lng], 17.5, { animate: true });
         });
       });
 
@@ -1858,16 +1293,16 @@
         const icon = L.divIcon({
           className: '',
           html: `
-            <div style="transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; cursor:pointer;" onclick="setShuttleFilterSPA('${id}')" role="button" aria-label="Shuttle ${escapeHtml(p.name)}">
+            <div style="transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; cursor:pointer;" onclick="setShuttleFilterSPA('${id}')">
               <div style="background:#0f172a; color:white; font-size:10px; font-weight:700; padding:2px 6px; border-radius:12px; box-shadow:0 4px 6px rgba(0,0,0,0.3); display:flex; align-items:center; gap:4px; white-space:nowrap; margin-bottom:2px;">
-                <span style="width:6px; height:6px; border-radius:50%; background:#4ade80;" aria-hidden="true"></span>
-                ${escapeHtml(p.name)} • ${p.speed} km/h
+                <span style="width:6px; height:6px; border-radius:50%; background:#4ade80;"></span>
+                ${p.name} • ${p.speed} km/h
               </div>
               <div style="width:34px; height:34px; border-radius:50%; background:${p.color}; color:white; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.35); border:2.5px solid white;">
-                <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">directions_bus</span>
+                <span class="material-symbols-outlined" style="font-size:18px;">directions_bus</span>
               </div>
               <div style="background:rgba(255,255,255,0.92); border:1px solid ${p.color}; color:#0f172a; font-size:9px; font-weight:700; padding:1px 5px; border-radius:4px; margin-top:2px; white-space:nowrap; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-                ${escapeHtml(p.nextPill)}
+                ${p.nextPill}
               </div>
             </div>
           `,
@@ -1878,23 +1313,6 @@
 
       renderUserLocationMarkerSPA(userLocationSPA.lat, userLocationSPA.lng);
 
-      // Setup dynamic ResizeObserver for Leaflet map container (Phase 1 Responsive Invalidation)
-      const mapContainerEl = document.getElementById('mapContainerSPA');
-      if (window.ResizeObserver && mapContainerEl) {
-        const resizeObserver = new ResizeObserver(() => {
-          if (window.mapSPAInstance) {
-            window.mapSPAInstance.invalidateSize();
-          }
-        });
-        resizeObserver.observe(mapContainerEl);
-      }
-      window.addEventListener('resize', () => {
-        if (window.mapSPAInstance) {
-          window.mapSPAInstance.invalidateSize();
-        }
-      });
-
-      // Geolocation with Phase 11 Error Handling & Fallbacks
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           pos => {
@@ -1904,22 +1322,14 @@
             renderUserLocationMarkerSPA(lat, lng);
             const el = document.getElementById('locStatusTextSPA');
             if (el) el.textContent = 'Live Device GPS Synced';
-            const acc = document.getElementById('locAccuracyBadge');
-            if (acc) acc.textContent = `±${Math.round(pos.coords.accuracy || 2)}m accuracy`;
           },
           err => {
-            console.warn('[GPS Fallback]', err.message);
             renderUserLocationMarkerSPA(userLocationSPA.lat, userLocationSPA.lng);
-            const el = document.getElementById('locStatusTextSPA');
-            if (el) el.textContent = 'Default GPS: SJT Campus Center';
-            const acc = document.getElementById('locAccuracyBadge');
-            if (acc) acc.textContent = 'Simulated GPS';
           },
-          { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 }
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
         );
       }
 
-      // Live position updater simulation
       let simTick = 0;
       setInterval(() => {
         simTick = (simTick + 1) % 100;
@@ -1937,7 +1347,7 @@
     function focusUserLocationSPA() {
       if (userLocationSPA && mapSPA) {
         mapSPA.flyTo([userLocationSPA.lat, userLocationSPA.lng], 17.5, { animate: true, duration: 0.8 });
-        triggerToast('📍 Centered on Your Location');
+        triggerToast('📍 Centered on Your Current Location');
       }
     }
 
@@ -1962,18 +1372,18 @@
         '201': document.getElementById('spaChip201'),
       };
       Object.values(chips).forEach(c => {
-        if (c) c.className = 'px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-medium whitespace-nowrap active:scale-95 transition';
+        if (c) c.className = 'px-3 py-1 rounded-full border border-slate-200 bg-white text-slate-600 font-medium whitespace-nowrap active:scale-95 transition';
       });
 
       if (id === 'all') {
-        chips.all.className = 'px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition';
+        chips.all.className = 'px-3 py-1 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition';
         fitCampusBoundsSPA();
         triggerToast('Showing all active campus corridors on Google Maps');
         return;
       }
 
-      chips[id].className = 'px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition';
-      currentShuttleSPA = id;
+      chips[id].className = 'px-3 py-1 rounded-full border border-sky-600 bg-sky-600 text-white font-bold whitespace-nowrap active:scale-95 transition';
+      selectPortalRoute(id);
       const p = spaBusProfiles[id];
       if (!p) return;
 
@@ -1990,7 +1400,7 @@
       if (m && mapSPA) {
         mapSPA.flyTo(m.getLatLng(), 17, { animate: true, duration: 0.8 });
       }
-      triggerToast(`Tracking ${p.name} on Google Maps`);
+      
     }
 
     function zoomSPA(delta) {
@@ -2007,281 +1417,54 @@
 
     function filterStopsSPA(e) {
       if (e.key === 'Enter') {
-        const query = e.target.value.toLowerCase().trim();
-        if (!query) return;
+        const query = e.target.value.toLowerCase();
         const found = spaStops.find(s => s.name.toLowerCase().includes(query));
         if (found && mapSPA) {
           mapSPA.flyTo([found.lat, found.lng], 17.5, { animate: true });
           triggerToast(`Found: ${found.name}`);
         } else {
-          triggerToast(`Searching corridors near: ${escapeHtml(e.target.value)}`);
+          triggerToast(`Searching corridors near: ${e.target.value}`);
         }
       }
     }
 
-    // ══════════════════════════════════════════════════════
-    // 🚶 CAMPUS ROAD-BASED WALKING NAVIGATION ENGINE
-    // Calculates distance by road/pedestrian network and NOT direct straight line
-    // ══════════════════════════════════════════════════════
-    let activeWalkingPolyline = null;
-    let activeWalkingMarker = null;
-
-    // Direct Haversine calculation (for contrast / comparison with actual road distance)
-    function calculateDirectDistanceMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371e3;
-      const φ1 = lat1 * Math.PI / 180;
-      const φ2 = lat2 * Math.PI / 180;
-      const Δφ = (lat2 - lat1) * Math.PI / 180;
-      const Δλ = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-                Math.cos(φ1) * Math.cos(φ2) *
-                Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-    }
-
-    // High-accuracy fallback campus road graph (Dijkstra) in case of offline/network limits
-    const campusRoadWaypoints = [
-      { id: 'gate1', lat: 12.968634, lng: 79.156367, name: 'Main Gate 1' },
-      { id: 'lh', lat: 12.968256, lng: 79.159605, name: 'Ladies Hostels' },
-      { id: 'mb', lat: 12.969800, lng: 79.157800, name: 'Main Building' },
-      { id: 'tt', lat: 12.970500, lng: 79.159200, name: 'Tech Tower' },
-      { id: 'smv', lat: 12.971200, lng: 79.161500, name: 'SMV Road' },
-      { id: 'sjt', lat: 12.971847, lng: 79.163585, name: 'SJT Portico' },
-      { id: 'mh_corridor', lat: 12.973066, lng: 79.163866, name: 'MH Circle' },
-      { id: 'mh_qp', lat: 12.973810, lng: 79.164065, name: "Men's Hostels Q/P" },
-      { id: 'gandhi', lat: 12.972703, lng: 79.167738, name: 'Gandhi Block' }
-    ];
-
-    async function fetchRoadRouteOSRM(origin, destination) {
-      const url = `https://router.project-osrm.org/route/v1/foot/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson&steps=true`;
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2800);
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
-          const route = data.routes[0];
-          // Convert GeoJSON [lng, lat] to Leaflet [lat, lng]
-          const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
-          let stepText = 'Follow campus roads directly to stop';
-          if (route.legs && route.legs[0] && route.legs[0].steps && route.legs[0].steps.length > 0) {
-            const steps = route.legs[0].steps;
-            const valid = steps.find(st => st.name && st.name.trim().length > 0);
-            if (valid) stepText = `Follow ${valid.name} towards stop`;
-          }
-          return {
-            distance: Math.round(route.distance),
-            duration: Math.round(route.duration),
-            coordinates: latLngs,
-            stepText: stepText,
-            isOnlineOSRM: true
-          };
-        }
-      } catch (err) {
-        console.warn('[Road Routing OSRM Fallback]', err.message);
-      }
-      return null;
-    }
-
-    // Offline Campus Road Graph routing fallback
-    function calculateCampusRoadFallback(origin, destination) {
-      const roadCoords = [[origin.lat, origin.lng]];
-      let direct = calculateDirectDistanceMeters(origin.lat, origin.lng, destination.lat, destination.lng);
-      let estimatedRoadDist = Math.round(direct * 1.35);
-
-      const sortedByOrigin = [...campusRoadWaypoints].sort((a,b) => 
-        calculateDirectDistanceMeters(origin.lat, origin.lng, a.lat, a.lng) - 
-        calculateDirectDistanceMeters(origin.lat, origin.lng, b.lat, b.lng)
-      );
-      const sortedByDest = [...campusRoadWaypoints].sort((a,b) => 
-        calculateDirectDistanceMeters(destination.lat, destination.lng, a.lat, a.lng) - 
-        calculateDirectDistanceMeters(destination.lat, destination.lng, b.lat, b.lng)
-      );
-
-      const wp1 = sortedByOrigin[0];
-      const wp2 = sortedByDest[0];
-
-      if (wp1 && (wp1.lat !== origin.lat || wp1.lng !== origin.lng)) {
-        roadCoords.push([wp1.lat, wp1.lng]);
-      }
-      if (wp2 && wp2.id !== wp1.id) {
-        roadCoords.push([wp2.lat, wp2.lng]);
-      }
-      roadCoords.push([destination.lat, destination.lng]);
-
-      let roadSum = 0;
-      for (let i = 0; i < roadCoords.length - 1; i++) {
-        roadSum += calculateDirectDistanceMeters(roadCoords[i][0], roadCoords[i][1], roadCoords[i+1][0], roadCoords[i+1][1]);
-      }
-      estimatedRoadDist = Math.max(estimatedRoadDist, roadSum);
-
-      return {
-        distance: estimatedRoadDist,
-        duration: Math.round(estimatedRoadDist / 1.3),
-        coordinates: roadCoords,
-        stepText: `Follow pedestrian road corridor via ${wp1 ? wp1.name : 'Campus Avenue'}`,
-        isOnlineOSRM: false
-      };
-    }
-
-    async function getRoadRoute(origin, destination) {
-      const osrmRoute = await fetchRoadRouteOSRM(origin, destination);
-      if (osrmRoute) return osrmRoute;
-      return calculateCampusRoadFallback(origin, destination);
-    }
-
-    async function findClosestStopByRoad() {
-      const user = userLocationSPA || { lat: 12.971420, lng: 79.163200 };
-      triggerToast('🔍 Calculating road distances to all campus stops...');
-
-      // Evaluate road distance to each stop in parallel
-      const stopEvaluations = await Promise.all(
-        spaStops.map(async stop => {
-          const direct = calculateDirectDistanceMeters(user.lat, user.lng, stop.lat, stop.lng);
-          const road = await getRoadRoute(user, stop);
-          return {
-            stop: stop,
-            directDistance: direct,
-            roadDistance: road.distance,
-            duration: road.duration,
-            route: road
-          };
-        })
-      );
-
-      // Sort strictly by ROAD distance, NOT direct distance
-      stopEvaluations.sort((a, b) => a.roadDistance - b.roadDistance);
-      return stopEvaluations[0];
-    }
-
-    async function navigateToClosestStopByRoad() {
-      if (!mapSPA) {
-        switchTab('map');
-      }
-
-      const closest = await findClosestStopByRoad();
-      if (!closest) {
-        triggerToast('Unable to calculate road route.');
-        return;
-      }
-
-      renderRoadWalkingRoute(closest);
-    }
-
-    async function navigateToSpecificStopByRoad(stopName) {
-      if (!mapSPA) switchTab('map');
-      const stop = spaStops.find(s => s.name === stopName) || spaStops[0];
-      const user = userLocationSPA || { lat: 12.971420, lng: 79.163200 };
-      const direct = calculateDirectDistanceMeters(user.lat, user.lng, stop.lat, stop.lng);
-      const road = await getRoadRoute(user, stop);
-      renderRoadWalkingRoute({
-        stop: stop,
-        directDistance: direct,
-        roadDistance: road.distance,
-        duration: road.duration,
-        route: road
-      });
-    }
-
-    function renderRoadWalkingRoute(result) {
-      if (!mapSPA) return;
-
-      clearRoadWalkingRoute();
-
-      const user = userLocationSPA || { lat: 12.971420, lng: 79.163200 };
-      const stop = result.stop;
-      const roadCoords = result.route.coordinates;
-
-      // Draw walking road polyline (glowing emerald dashed line with solid shadow)
-      activeWalkingPolyline = L.featureGroup([
-        L.polyline(roadCoords, {
-          color: '#064e3b',
-          weight: 7,
-          opacity: 0.65
-        }),
-        L.polyline(roadCoords, {
-          color: '#10b981',
-          weight: 4,
-          opacity: 0.95,
-          dashArray: '6, 8'
-        })
-      ]).addTo(mapSPA);
-
-      // Add animated pulsing beacon on target stop
-      const destBeaconIcon = L.divIcon({
-        className: '',
-        html: `
-          <div style="transform:translate(-50%, -50%); position:relative; display:flex; align-items:center; justify-content:center;">
-            <div style="position:absolute; width:48px; height:48px; border-radius:50%; background:rgba(16,185,129,0.35); animation:radar-pulse 1.8s infinite;"></div>
-            <div style="width:26px; height:26px; border-radius:50%; background:#10b981; border:3px solid white; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold; box-shadow:0 3px 8px rgba(0,0,0,0.3);">
-              🎯
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
-      });
-      activeWalkingMarker = L.marker([stop.lat, stop.lng], { icon: destBeaconIcon, zIndexOffset: 2500 }).addTo(mapSPA);
-
-      // Fit bounds to show user and destination path
-      const allPoints = [[user.lat, user.lng], [stop.lat, stop.lng], ...roadCoords];
-      mapSPA.fitBounds(L.latLngBounds(allPoints), { padding: [50, 50], maxZoom: 18 });
-
-      // Update Navigation Banner
-      const banner = document.getElementById('roadNavBanner');
-      const destTitle = document.getElementById('roadNavDestTitle');
-      const metrics = document.getElementById('roadNavMetrics');
-      const stepText = document.getElementById('roadNavStepText');
-      const compBadge = document.getElementById('roadComparisonBadge');
-
-      const mins = Math.max(1, Math.round(result.duration / 60));
-      const ratio = (result.roadDistance / Math.max(1, result.directDistance)).toFixed(1);
-
-      if (destTitle) destTitle.textContent = stop.name;
-      if (metrics) metrics.textContent = `${result.roadDistance}m by road • ~${mins} min walk`;
-      if (stepText) stepText.innerHTML = `<span class="material-symbols-outlined text-sm text-emerald-400">directions_walk</span> <span>${escapeHtml(result.route.stepText)}</span>`;
-      if (compBadge) compBadge.textContent = `${ratio}x road vs straight-line (${result.directDistance}m direct)`;
-
-      if (banner) banner.classList.remove('hidden');
-
-      // Update button label in drawer
-      const btnLabel = document.getElementById('closestStopBtnLabel');
-      if (btnLabel) btnLabel.textContent = `Walking: ${stop.name.split('(')[0].trim()} (${result.roadDistance}m)`;
-
-      triggerToast(`🚶 Navigating to ${stop.name}: ${result.roadDistance}m by road (~${mins}m walk)`);
-    }
-
-    function clearRoadWalkingRoute() {
-      if (activeWalkingPolyline && mapSPA) {
-        mapSPA.removeLayer(activeWalkingPolyline);
-        activeWalkingPolyline = null;
-      }
-      if (activeWalkingMarker && mapSPA) {
-        mapSPA.removeLayer(activeWalkingMarker);
-        activeWalkingMarker = null;
-      }
-      const banner = document.getElementById('roadNavBanner');
-      if (banner) banner.classList.add('hidden');
-      const btnLabel = document.getElementById('closestStopBtnLabel');
-      if (btnLabel) btnLabel.textContent = 'Closest Stop (By Road)';
-    }
-
-    // Backward compatibility wrapper
     function walkToSjtSPA() {
-      navigateToSpecificStopByRoad("SJT (Silver Jubilee Tower)");
+      if (!mapSPA) return;
+      mapSPA.flyTo([12.971847, 79.163585], 17.8, { animate: true });
+      triggerToast('Turn left past TT portico. SJT is ~120m away (1.5 min walk).');
     }
 
     function toggleQRModal() {
       document.getElementById('unifiedQrModal').classList.toggle('hidden');
     }
 
+    // Functional Modal Openers
     function openStudentPortalModalSPA() {
-      const session = transitAuth.getSession();
       document.getElementById('spaQrTitle').textContent = 'Student Transit Boarding Pass';
-      document.getElementById('spaQrSub').textContent = `${session.name} • ${session.id || '21BCE1042'}`;
-      document.getElementById('spaQrCodeText').textContent = `ID: VIT-${session.id || '21BCE1042'}-SJT`;
+      document.getElementById('spaQrSub').textContent = 'Rushi Raj Meher • 21BCE1042';
+      document.getElementById('spaQrCodeText').textContent = 'ID: VIT-21BCE1042-SJT';
       toggleQRModal();
+    }
+
+    function openFacultyModalSPA() {
+      document.getElementById('facultyModalSPA').classList.remove('hidden');
+    }
+    function closeFacultyModalSPA() {
+      document.getElementById('facultyModalSPA').classList.add('hidden');
+    }
+
+    function openDriverModalSPA() {
+      document.getElementById('driverModalSPA').classList.remove('hidden');
+    }
+    function closeDriverModalSPA() {
+      document.getElementById('driverModalSPA').classList.add('hidden');
+    }
+
+    function openAdminModalSPA() {
+      document.getElementById('adminModalSPA').classList.remove('hidden');
+    }
+    function closeAdminModalSPA() {
+      document.getElementById('adminModalSPA').classList.add('hidden');
     }
 
     function toggleNotificationHubSPA() {
@@ -2296,10 +1479,10 @@
     // Faculty Actions
     function requestVipPickupSPA() {
       const btn = document.getElementById('vipPickupBtnSPA');
-      btn.innerHTML = `<span class="material-symbols-outlined text-sm animate-spin" aria-hidden="true">refresh</span> Dispatching VIP Shuttle...`;
+      btn.innerHTML = `<span class="material-symbols-outlined text-sm animate-spin">refresh</span> Dispatching VIP Shuttle...`;
       setTimeout(() => {
-        btn.innerHTML = `<span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span> Dispatched! ETA: 2 mins`;
-        btn.className = "w-full py-2.5 px-4 bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5";
+        btn.innerHTML = `<span class="material-symbols-outlined text-sm">check_circle</span> Dispatched! ETA: 2 mins`;
+        btn.className = "w-full py-2.5 px-4 bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5";
         triggerToast('🚖 Priority VIP Shuttle #201 dispatched to MB Portico');
       }, 1200);
     }
@@ -2321,7 +1504,7 @@
       driverPassengersSPA = Math.max(0, Math.min(36, driverPassengersSPA + delta));
       document.getElementById('driverPassengerCountSPA').textContent = `${driverPassengersSPA} / 36`;
       const crowdStatus = driverPassengersSPA > 28 ? 'High Crowding' : driverPassengersSPA > 18 ? 'Medium Crowding' : 'Low Crowding';
-      document.getElementById('portalCrowdStatus').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span> ${crowdStatus}`;
+      document.getElementById('portalCrowdStatus').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ${crowdStatus}`;
       document.getElementById('spaDrawerCrowd').textContent = `● ${crowdStatus.split(' ')[0]}`;
       document.getElementById('spaDrawerSeats').textContent = `${driverPassengersSPA}/36 Seats`;
       triggerToast(`Passenger count: ${driverPassengersSPA}/36`);
@@ -2334,13 +1517,13 @@
       const btn = document.getElementById('dutyToggleBtnSPA');
 
       if (isDriverOnDutySPA) {
-        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase";
+        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase";
         badge.textContent = "ONLINE • BROADCASTING";
         portalBadge.textContent = "SHIFT ACTIVE";
         btn.innerHTML = `<span class="material-symbols-outlined text-sm">pause_circle</span> Toggle Shift Duty (Take Break)`;
         triggerToast('Driver status: Shift resumed (Online)');
       } else {
-        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200 uppercase";
+        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 uppercase";
         badge.textContent = "ON BREAK • PAUSED";
         portalBadge.textContent = "ON BREAK";
         btn.innerHTML = `<span class="material-symbols-outlined text-sm">play_circle</span> Resume Active Shift Duty`;
@@ -2389,25 +1572,13 @@
     }
 
     function broadcastAdminBulletinSPA() {
-      const titleInput = document.getElementById('broadcastTitleSPA');
-      const msgInput = document.getElementById('broadcastMsgSPA');
-      const title = titleInput.value.trim();
-      const msg = msgInput.value.trim();
+      const title = document.getElementById('broadcastTitleSPA').value.trim();
+      const msg = document.getElementById('broadcastMsgSPA').value.trim();
 
-      // Form validation with accessible visual cues
-      if (!title || title.length < 3) {
-        titleInput.classList.add('border-rose-500', 'bg-rose-50/50');
-        triggerToast('Please enter a valid bulletin title (min 3 chars)');
+      if (!title || !msg) {
+        triggerToast('Please enter both title and details');
         return;
       }
-      titleInput.classList.remove('border-rose-500', 'bg-rose-50/50');
-
-      if (!msg || msg.length < 5) {
-        msgInput.classList.add('border-rose-500', 'bg-rose-50/50');
-        triggerToast('Please enter bulletin announcement details (min 5 chars)');
-        return;
-      }
-      msgInput.classList.remove('border-rose-500', 'bg-rose-50/50');
 
       const hubList = document.getElementById('notifHubListSPA');
       const item = document.createElement('div');
@@ -2422,19 +1593,19 @@
       hubList.prepend(item);
 
       const portalList = document.getElementById('bulletinListSPA');
-      const portalItem = document.createElement('article');
+      const portalItem = document.createElement('div');
       portalItem.className = "p-3 bg-white rounded-xl border border-sky-300 flex items-start gap-2.5";
       portalItem.innerHTML = `
-        <span class="material-symbols-outlined text-sky-600 text-lg" aria-hidden="true">campaign</span>
+        <span class="material-symbols-outlined text-sky-600 text-lg">campaign</span>
         <div>
           <p class="text-xs font-bold text-slate-800">${escapeHtml(title)}</p>
-          <p class="text-[11px] text-slate-600 leading-snug">${escapeHtml(msg)}</p>
+          <p class="text-[11px] text-slate-500 leading-snug">${escapeHtml(msg)}</p>
         </div>
       `;
       portalList.prepend(portalItem);
 
-      titleInput.value = '';
-      msgInput.value = '';
+      document.getElementById('broadcastTitleSPA').value = '';
+      document.getElementById('broadcastMsgSPA').value = '';
       document.getElementById('unreadBadgePortal').classList.remove('hidden');
 
       triggerToast(`🚀 Broadcasted: "${title}" to all mobile portals!`);
@@ -2446,15 +1617,8 @@
       triggerToast('All notifications marked as read');
     }
 
-    // XSS Sanitization helper
     function escapeHtml(str) {
-      if (typeof str !== 'string') return '';
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     function triggerToast(msg) {
@@ -2464,20 +1628,71 @@
       clearTimeout(window.appToastTimer);
       window.appToastTimer = setTimeout(() => {
         toast.classList.add('hidden');
-      }, 3200);
+      }, 3000);
     }
 
-    function toggleTheme() {
-      const isDark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem('vit_theme', isDark ? 'dark' : 'light');
-      triggerToast(isDark ? '🌙 Switched to Dark Mode' : '☀️ Switched to Light Mode');
+    function hideAppToast() {
+      document.getElementById('appToast').classList.add('hidden');
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      transitAuth.init();
       initGoogleMapsSPA();
-      updateNetworkStatus();
     });
   </script>
-</body>
+<script>(function(){
+var I=document.getElementById('fx-intro');
+if(I){var seen=0;try{seen=sessionStorage.getItem('fxSeen')}catch(e){}
+var w=I.querySelector('.word');'VIT Shuttle'.split('').forEach(function(ch,i){var s=document.createElement('span');s.style.setProperty('--i',i);s.textContent=ch===' '?'\u00a0':ch;if(i<3)s.className='hl';w.appendChild(s)});
+function end(){I.classList.add('out');setTimeout(function(){I.remove()},650);try{sessionStorage.setItem('fxSeen','1')}catch(e){}stagger()}
+if(seen){I.remove()}else{setTimeout(function(){if(navigator.vibrate)navigator.vibrate(15)},1250);var t=setTimeout(end,2900);I.onclick=function(){clearTimeout(t);end()}}}
+function stagger(){var n=0;document.querySelectorAll('main section,main>div>button,main .rounded-2xl.border').forEach(function(e){if(e.closest('.fixed'))return;e.style.setProperty('--d',n++);e.classList.add('fx-in')})}
+if(!I||!I.isConnected)stagger();
+})();
+</script>
+<script>
+
+  // ══════════════════════════════════════════════════════
+  // 🌓 THEME CONTROLLER (Dark / Light Theme)
+  // ══════════════════════════════════════════════════════
+  function initTheme() {
+    try {
+      var s = localStorage.getItem('vit_theme');
+      var isDark = s ? s === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      applyTheme(isDark);
+    } catch(e) {}
+  }
+
+  function applyTheme(isDark) {
+    try {
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('vit_theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', 'light');
+        localStorage.setItem('vit_theme', 'light');
+      }
+      document.querySelectorAll('#themeToggleIcon, .theme-toggle-icon').forEach(function(el) {
+        el.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+      document.querySelectorAll('#themeToggleBtn, .theme-toggle-btn').forEach(function(btn) {
+        btn.setAttribute('title', isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme');
+      });
+    } catch(e) {}
+  }
+
+  function toggleTheme() {
+    var isDark = document.documentElement.classList.contains('dark');
+    applyTheme(!isDark);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTheme);
+  } else {
+    initTheme();
+  }
+
+</script>
+<script src="wayline-ui/planner.js"></script></body>
 </html>
