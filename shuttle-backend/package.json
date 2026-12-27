@@ -5,7 +5,10 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",
     "dotenv": "^18.0.5",
+    "firebase-admin": "^13.10.0",
+    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
+    "web-push": "^4.0.0",
     "ws": "^8.13.0"
   }
 }

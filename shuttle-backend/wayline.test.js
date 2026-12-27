@@ -30,3 +30,22 @@ test('stale vehicles are excluded',async()=>{
  const {route}=createApi({positions:{a:{lastUpdated:new Date(0)},b:{lastUpdated:new Date()}}})
  assert.equal((await route('fleet')).vehicles.length,1)
 })
+const {alerts}=require('./alerts')
+test('pickup, arrival, cancellation, expiry and untrusted destinations',async()=>{
+ let time=0,sent=[]
+ const a=alerts(async(t,m)=>sent.push(m),()=>time)
+ const v={shuttleId:'vit_general_bus_101',lat:12.97381,lng:79.164065}
+ const b={bus:101,stop:0,target:'x'.repeat(48)}
+ assert.equal(a.set('u',{...b,target:{endpoint:'https://example.org'}}).status,400)
+ a.set('u',b)
+ await a.fix({...v,lat:12.96})
+ assert.equal(sent.length,0)
+ await Promise.all([a.fix(v),a.fix(v)])
+ assert.equal(sent.length,1)
+ a.set('u',{...b,arrival:true})
+ await a.fix(v)
+ assert.match(sent[1],/destination/)
+ a.set('u',b);a.set('u',{cancel:true});await a.fix(v)
+ a.set('u',b);time+=3600001;await a.fix(v)
+ assert.equal(sent.length,2)
+})

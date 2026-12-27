@@ -56,6 +56,7 @@ function checkAdminAuth(req) {
 // State for 5-minute batch logging
 let activeShuttlePositions = {};
 const {createApi,buses}=require('./wayline');
+const drivers=new Map();
 const api=createApi({supabase,positions:activeShuttlePositions});
 setInterval(()=>{for(const [key,s] of Object.entries(activeShuttlePositions))if(Date.now()-Date.parse(s.lastUpdated)>90000)delete activeShuttlePositions[key]},15000).unref();
 let recentCrowdingReports = [];
@@ -418,6 +419,8 @@ wss.on('connection', (ws, req) => {
                 ws.pending=true;
                 const actor=await api.user(data.accessToken);
                 if(actor?.app_metadata?.role!=='driver')return ws.close(1008);
+                if(ws.readyState!==1||drivers.has(clientShuttleId))return ws.close(1008);
+                drivers.set(clientShuttleId,ws);
                 ws.role='driver';
                 ws.send(JSON.stringify({type:'DRIVER_READY'}));
                 const limit=setTimeout(()=>ws.close(1008),3600000);
@@ -451,8 +454,8 @@ wss.on('connection', (ws, req) => {
 
                 const shuttleId = sanitizeString(data.shuttleId || 'vit_general_bus_101', 50);
                 if(shuttleId!==ws.shuttleId)return;
-                const shuttleType = data.shuttleType || (shuttleId.includes('faculty') ? 'faculty' : 'general');
-                const fare = data.fare !== undefined ? Math.max(0, Number(data.fare)) : (shuttleType === 'faculty' ? 0 : 20);
+                const shuttleType = (shuttleId.includes('faculty') ? 'faculty' : 'general');
+                const fare = (shuttleType === 'faculty' ? 0 : 20);
                 const name = sanitizeString(data.name || (shuttleType === 'faculty' ? 'Faculty Exclusive Shuttle' : 'General Campus Bus'), 60);
 
                 // Update active shuttle position
@@ -470,6 +473,7 @@ wss.on('connection', (ws, req) => {
                     lastUpdated: new Date().toISOString()
                 };
 
+                void api.reminders.fix(activeShuttlePositions[shuttleId]);
                 // Calculate ETAs for all stops
                 const stopETAs = cachedStops.map(stop => {
                     const etaData = calculateETA(data.lat, data.lng, stop.lat, stop.lng, speed);
@@ -606,6 +610,10 @@ wss.on('connection', (ws, req) => {
     });
 
     ws.on('close', () => {
+        if(drivers.get(clientShuttleId)===ws){
+            drivers.delete(clientShuttleId);
+            delete activeShuttlePositions[clientShuttleId];
+        }
         console.log(`[WS Disconnect] Client closed connection (role: ${ws.role})`);
     });
 });

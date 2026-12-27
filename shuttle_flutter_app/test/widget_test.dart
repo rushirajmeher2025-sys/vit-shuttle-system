@@ -29,7 +29,11 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      expect(find.text('8:57 AM'), findsOneWidget);
+      final arrival = DateTime.now().add(const Duration(minutes: 12));
+      expect(
+          find.text(
+              '${arrival.hour}:${arrival.minute.toString().padLeft(2, "0")}'),
+          findsOneWidget);
       for (final action in ['Zoom in', 'Zoom out', 'Reset map']) {
         await t.tap(find.byTooltip(action));
         await t.pumpAndSettle();

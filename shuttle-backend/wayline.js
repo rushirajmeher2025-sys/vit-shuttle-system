@@ -8,7 +8,15 @@ async function razorpay(id,order){
  if(!response.ok)throw Error('Payment provider unavailable');
  return response.json();
 }
+const {alerts,webKey,mobile}=require('./alerts')
+function browserKey(){
+ const k=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||''
+ if(k.startsWith('sb_publishable_'))return k
+ try{if(JSON.parse(Buffer.from(k.split('.')[1],'base64url')).role==='anon')return k}catch{}
+ return ''
+}
 function createApi({supabase,positions,provider=razorpay,dir=process.env.TICKET_DIR}){
+ const reminders=alerts();
  const enabled=!!(dir&&(provider!==razorpay||process.env.RAZORPAY_KEY_ID&&process.env.RAZORPAY_KEY_SECRET));
  if(enabled)fs.mkdirSync(dir,{recursive:true,mode:0o700});
  async function user(token){
@@ -19,10 +27,11 @@ function createApi({supabase,positions,provider=razorpay,dir=process.env.TICKET_
  async function route(action,body,account){
  const fail=(error,status=400)=>({status,error});
  const role=account?.app_metadata?.role;
- if(action==='config')return {url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY||''};
+ if(action==='config')return {url:process.env.SUPABASE_URL,key:browserKey(),webKey,mobile};
  if(action==='fleet')return {payments:enabled,vehicles:Object.values(positions).filter(s=>Date.now()-Date.parse(s.lastUpdated)<90000)};
  if(!account)return fail('Sign in required',401);
  if(action==='me')return {id:account.id,role:role||'rider'};
+ if(action==='alert')return reminders.set(account.id,body);
  if(!enabled)return fail('Payments are not configured',503);
  if(action==='checkout'){
   if(![101,102].includes(body.bus))return fail('Invalid bus');
@@ -64,6 +73,6 @@ function createApi({supabase,positions,provider=razorpay,dir=process.env.TICKET_
  res.statusCode=result.status||200;res.end(JSON.stringify(result));
  }catch{res.statusCode=502;res.end(JSON.stringify({error:'Service unavailable. Try again.'}))}
  }
- return {route,handle,user};
+ return {route,handle,user,reminders};
 }
 module.exports={createApi,buses};

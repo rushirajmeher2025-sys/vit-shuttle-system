@@ -41,15 +41,27 @@ Future<Map<String, dynamic>> callService(String action,
 
 Future<void> validateRide(BuildContext context, int bus) async {
   String code = '';
+  final input = TextEditingController();
   final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
               title: Text('Validate bus $bus'),
               content: TextField(
+                  controller: input,
                   onChanged: (v) => code = v.trim(),
                   decoration: const InputDecoration(
                       hintText: 'Scan or paste pass code')),
               actions: [
+                TextButton(
+                    onPressed: () async {
+                      final value = await Navigator.of(ctx).push<String>(
+                          MaterialPageRoute(builder: (_) => const _ReadPass()));
+                      if (value != null && ctx.mounted) {
+                        input.text = value;
+                        code = value;
+                      }
+                    },
+                    child: const Text('Camera')),
                 TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
                     child: const Text('Cancel')),
@@ -221,8 +233,8 @@ extension _RiderTools on _PlannerState {
                           Text(tr('Trips'), style: heading),
                           ListTile(
                               leading: const Icon(Icons.directions_walk),
-                              title:
-                                  Text('Walking directions to ${places[to]}'),
+                              title: Text(
+                                  '${tr("Walking directions to")} ${places[to]}'),
                               onTap: () async {
                                 final ok = await launchUrl(
                                     Uri.https('www.google.com', '/maps/dir/', {
@@ -237,7 +249,7 @@ extension _RiderTools on _PlannerState {
                           ListTile(
                               leading: const Icon(Icons.bookmark_outline),
                               title: Text(saved.contains('$to')
-                                  ? 'Unsave ${places[to]}'
+                                  ? '${tr("Unsave")} ${places[to]}'
                                   : tr('Save destination')),
                               onTap: () => update(() {
                                     if (!saved.remove('$to')) saved.add('$to');
@@ -323,6 +335,7 @@ extension _RiderTools on _PlannerState {
       alert = false;
       live = null;
     });
+    syncReminder();
   }
 
   Widget preferences(BuildContext ctx) => StatefulBuilder(
@@ -360,11 +373,12 @@ extension _RiderTools on _PlannerState {
                 }),
             SwitchListTile(
                 title: Text(tr('Reminders')),
-                subtitle: const Text('While Wayline is open'),
+                subtitle: Text(tr('Keep Wayline open for reminders')),
                 value: reminders,
                 onChanged: (v) {
                   update(() => reminders = v);
                   store?.setBool('alerts', v);
+                  if (phase == 1) syncReminder();
                 }),
             ListTile(
                 leading: const Icon(Icons.phone_outlined),
@@ -382,7 +396,7 @@ extension _RiderTools on _PlannerState {
                   Navigator.pop(ctx);
                   message('Saved trips and classes cleared');
                 },
-                child: const Text('Clear trips and classes'))
+                child: Text(tr('Clear trips and classes')))
           ]));
 }
 
@@ -418,6 +432,7 @@ class _CheckoutState extends State<Checkout> {
       }
       final order = jsonDecode(store!.getString(orderKey)!);
       if (action == 'verify') {
+        ticket = null;
         ticket = await callService('ticket', {'code': order['code']});
       } else {
         await launchUrl(Uri.parse(order['url']),
@@ -481,6 +496,65 @@ class _CheckoutState extends State<Checkout> {
 }
 
 const words = <String, List<String>>{
+  'I boarded': ['ஏறிவிட்டேன்', 'सवार हो गया'],
+  'I arrived': ['வந்துவிட்டேன்', 'पहुँच गया'],
+  "Faster": ["விரைவு", "तेज़"],
+  "Same ETA": ["ஒரே நேரம்", "समान समय"],
+  "Done": ["முடிந்தது", "हो गया"],
+  "No matching stops": ["நிறுத்தம் இல்லை", "कोई स्टॉप नहीं मिला"],
+  "Student": ["மாணவர்", "छात्र"],
+  "Faculty": ["ஆசிரியர்", "शिक्षक"],
+  "Driver": ["ஓட்டுநர்", "चालक"],
+  "Arrival": ["வருகை", "आगमन"],
+  "Simulated journey": ["மாதிரிப் பயணம்", "नमूना यात्रा"],
+  "Remind me at arrival": ["வந்ததும் நினைவூட்டு", "पहुँचने पर याद दिलाएँ"],
+  "Preview only. Not valid for boarding.": [
+    "முன்னோட்டம் மட்டும். பயணத்திற்கு செல்லாது.",
+    "केवल पूर्वावलोकन। यात्रा के लिए मान्य नहीं।"
+  ],
+  "Walking directions to": ["நடை வழி", "पैदल मार्ग"],
+  "Unsave": ["நீக்கு", "हटाएँ"],
+  "Clear trips and classes": [
+    "பயணங்கள் மற்றும் வகுப்புகளை நீக்கு",
+    "यात्राएँ और कक्षाएँ हटाएँ"
+  ],
+  "Clear saved preferences and trips": [
+    "விருப்பங்களையும் பயணங்களையும் நீக்கு",
+    "प्राथमिकताएँ और यात्राएँ हटाएँ"
+  ],
+  "Keep Wayline open for reminders": [
+    "நினைவூட்ட Wayline திறந்திருக்க வேண்டும்",
+    "सूचना के लिए Wayline खुला रखें"
+  ],
+  "Background reminder active": [
+    "பின்னணி நினைவூட்டல் இயங்குகிறது",
+    "पृष्ठभूमि सूचना चालू"
+  ],
+  "Camera": ["கேமரா", "कैमरा"],
+  "Sign out": ["வெளியேறு", "लॉग आउट"],
+  "Driver shift": ["ஓட்டுநர் பணி", "चालक की पाली"],
+  "Validate boarding code": [
+    "பயணக் குறியீட்டைச் சரிபார்",
+    "बोर्डिंग कोड जाँचें"
+  ],
+  "Validate and use": ["சரிபார்த்துப் பயன்படுத்து", "जाँचकर उपयोग करें"],
+  "Check payment / show QR": [
+    "பணம் சரிபார் / QR காட்டு",
+    "भुगतान जाँचें / QR दिखाएँ"
+  ],
+  "Open UPI payment": ["UPI கட்டணம்", "UPI भुगतान खोलें"],
+  "Pay ₹20 via UPI": ["UPI மூலம் ₹20 செலுத்து", "UPI से ₹20 दें"],
+  "Preview only · No boarding authorization": [
+    "முன்னோட்டம் மட்டும் · பயணத்திற்கு செல்லாது",
+    "केवल पूर्वावलोकन · यात्रा मान्य नहीं"
+  ],
+  "Remove order from device": ["ஆர்டரை நீக்கு", "ऑर्डर हटाएँ"],
+  "On": ["இயக்கம்", "चालू"],
+  "Off": ["நிறுத்தம்", "बंद"],
+  "Validate pass": ["பயணச் சீட்டைச் சரிபார்", "पास जाँचें"],
+  "End shift": ["பணியை முடி", "पाली समाप्त करें"],
+  "Start GPS sharing": ["GPS பகிர்வைத் தொடங்கு", "GPS साझा करें"],
+  "Confirm arrival": ["வருகையை உறுதிசெய்", "आगमन की पुष्टि करें"],
   'Plan your trip': ['பயணத் திட்டம்', 'यात्रा की योजना'],
   'From': ['இருந்து', 'से'],
   'To': ['வரை', 'तक'],

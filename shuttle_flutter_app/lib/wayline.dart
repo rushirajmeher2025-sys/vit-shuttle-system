@@ -45,8 +45,9 @@ class Trip {
   int get foot => 6 + 2 * (stops.length - 1);
   int get minutes => walking ? foot : ride + 6;
   String clock(int m) {
-    final t = 525 + m;
-    return '${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')} AM';
+    final now = DateTime.now();
+    final t = now.hour * 60 + now.minute + m;
+    return '${(t ~/ 60) % 24}:${(t % 60).toString().padLeft(2, '0')}';
   }
 }
 
@@ -68,6 +69,7 @@ class _PlannerState extends State<Planner> {
       folded = false;
   List<String> saved = [], history = [], classes = [];
   String? live;
+  int pushRevision = 0;
   Timer? ticker;
   void refresh(VoidCallback fn) {
     if (mounted) setState(fn);
@@ -98,6 +100,7 @@ class _PlannerState extends State<Planner> {
       phase = next;
       if (next == 0) alert = false;
     });
+    syncReminder();
     if (scroll.hasClients) scroll.jumpTo(0);
   }
 
@@ -134,7 +137,7 @@ class _PlannerState extends State<Planner> {
                             if (!places.asMap().entries.any((e) =>
                                 e.key != (origin ? to : from) &&
                                 e.value.toLowerCase().contains(query)))
-                              const Text('No matching stops')
+                              Text(tr('No matching stops'))
                           ]))
                         ])))));
     if (i == null || !mounted) return;
@@ -170,14 +173,16 @@ class _PlannerState extends State<Planner> {
                             child: Text('Bus ${trip.bus} · INR 20',
                                 style: heading)),
                         Center(child: Text('${places[from]} → ${places[to]}')),
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 20),
-                            child: Text('Preview only. Not valid for boarding.',
-                                textAlign: TextAlign.center)),
-                        if (payments || apiHost.isNotEmpty) Checkout(trip.bus),
+                        if (!payments)
+                          Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              child: Text(
+                                  tr('Preview only. Not valid for boarding.'),
+                                  textAlign: TextAlign.center)),
+                        if (payments) Checkout(trip.bus),
                         FilledButton(
                             onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Done'))
+                            child: Text(tr('Done')))
                       ] else ...[
                         preferences(ctx),
                         for (final role in UserRole.values)
@@ -189,8 +194,11 @@ class _PlannerState extends State<Planner> {
                                     Icons.directions_bus_outlined
                                   ][role.index],
                                   color: kBlue),
-                              title: Text(
-                                  ['Student', 'Faculty', 'Driver'][role.index]),
+                              title: Text(tr([
+                                'Student',
+                                'Faculty',
+                                'Driver'
+                              ][role.index])),
                               subtitle: Text(role == UserRole.driver
                                   ? 'Manage your shift'
                                   : 'Fleet map and directions'),
@@ -281,10 +289,10 @@ class _PlannerState extends State<Planner> {
                 Text(tr('Plan your trip'), style: heading),
                 Text(
                     trip.foot < trip.ride + 6
-                        ? '${tr('Walk')} · Faster'
+                        ? '${tr('Walk')} · ${tr("Faster")}'
                         : trip.foot == trip.ride + 6
-                            ? 'Same ETA'
-                            : '${tr('Bus')} · Faster',
+                            ? tr('Same ETA')
+                            : '${tr('Bus')} · ${tr("Faster")}',
                     style: TextStyle(color: kTextMuted, fontSize: 12))
               ]),
           const SizedBox(height: 16),
@@ -306,7 +314,7 @@ class _PlannerState extends State<Planner> {
                 Text('${trip.minutes} min',
                     style: heading.copyWith(fontSize: 31)),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(walk ? 'Free' : 'INR 20',
+                  Text(walk ? tr('Free') : 'INR 20',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                   if (!walk)
                     Text(live ?? 'Demo · 8:49 AM',
@@ -321,7 +329,10 @@ class _PlannerState extends State<Planner> {
         ] else ...[
           Row(children: [
             BackButton(onPressed: () => change(0)),
-            const Expanded(child: Text('Simulated journey'))
+            Expanded(
+                child: Text(!walk && live != null
+                    ? (phase == 1 ? live! : 'GPS · ${trip.bus}')
+                    : tr('Simulated journey')))
           ]),
           Text(
               phase == 3
@@ -355,11 +366,15 @@ class _PlannerState extends State<Planner> {
                   leading: Icon(Icons.place_outlined, color: kBlue),
                   title: Text(places[i])),
             TextButton.icon(
-                onPressed: () => setState(() => alert = !alert),
+                onPressed: () {
+                  setState(() => alert = !alert);
+                  if (phase == 2) syncReminder();
+                },
                 icon: Icon(alert ? Icons.check : Icons.notifications_none),
-                label: Text(alert ? 'Reminder on' : 'Remind me at arrival'))
+                label: Text(tr(alert ? 'Reminder on' : 'Remind me at arrival')))
           ],
-          Text('Arrival ${trip.clock(trip.minutes)} · ${trip.minutes} min'),
+          Text(
+              '${tr("Arrival")} ${trip.clock(trip.minutes)} · ${trip.minutes} min'),
           const SizedBox(height: 14),
           FilledButton(
               onPressed: () {
@@ -374,8 +389,8 @@ class _PlannerState extends State<Planner> {
               },
               child: Text(tr([
                 '',
-                'Simulate boarding',
-                'Simulate arrival',
+                live != null && !walk ? 'I boarded' : 'Simulate boarding',
+                live != null && !walk ? 'I arrived' : 'Simulate arrival',
                 'Plan another trip'
               ][phase])))
         ]
