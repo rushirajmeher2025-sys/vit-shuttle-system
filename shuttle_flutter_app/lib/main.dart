@@ -10,7 +10,12 @@ import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
 part 'wayline.dart';
+part 'rider.dart';
 
 // Supabase live configuration
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL',
@@ -23,6 +28,9 @@ const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY',
 const String customWsUrl = String.fromEnvironment('WS_URL', defaultValue: '');
 
 String getWsUrl(String params) {
+  if (customWsUrl.isEmpty && apiHost.isNotEmpty) {
+    return '${apiHost.replaceFirst('http', 'ws')}/?$params';
+  }
   if (customWsUrl.isNotEmpty) {
     final separator = customWsUrl.contains('?') ? '&' : '?';
     return '$customWsUrl$separator$params';
@@ -42,6 +50,10 @@ String getWsUrl(String params) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
+  try {
+    store = await SharedPreferences.getInstance();
+    night.value = store?.getBool('darkMode') ?? night.value;
+  } catch (_) {}
   runApp(const MyApp());
 }
 
@@ -138,6 +150,7 @@ class MyApp extends StatelessWidget {
             theme: ThemeData(
                 useMaterial3: true,
                 fontFamily: 'Manrope',
+                fontFamilyFallback: const ['Tamil', 'Hindi'],
                 brightness: dark ? Brightness.dark : Brightness.light,
                 scaffoldBackgroundColor: kBg,
                 colorScheme: ColorScheme.fromSeed(
@@ -2393,6 +2406,7 @@ class DriverModeScreen extends StatefulWidget {
 
 class _DriverModeScreenState extends State<DriverModeScreen> {
   WebSocketChannel? _channel;
+  int vehicle = 101, occupied = 0;
   bool _isTracking = false;
   StreamSubscription<Position>? _positionStream;
   double _currentSpeed = 0.0;
@@ -2403,10 +2417,10 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
 
   String get currentShuttleId => _selectedShuttleType == 'faculty'
       ? 'vit_faculty_shuttle_201'
-      : 'vit_general_bus_101';
+      : 'vit_general_bus_$vehicle';
   String get currentVehicleName => _selectedShuttleType == 'faculty'
       ? 'Faculty Exclusive Shuttle #201'
-      : 'General Campus Bus #101';
+      : 'General Campus Bus #$vehicle';
   double get currentFare => _selectedShuttleType == 'faculty' ? 0.0 : 20.0;
   bool get isFaculty => _selectedShuttleType == 'faculty';
   Color get themeColor => isFaculty ? kGreen : kBlue;
@@ -2465,15 +2479,37 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
         stopShift('Location permission required');
         return;
       }
+      if (customWsUrl.isEmpty && apiHost.isEmpty) {
+        stopShift('Configure WAYLINE_URL');
+        return;
+      }
       final c = WebSocketChannel.connect(
           Uri.parse(getWsUrl('role=driver&shuttleId=$currentShuttleId')));
       _channel = c;
-      c.stream.listen((_) {}, onError: (Object _) {
+      final approved = Completer<void>();
+      c.stream.listen((event) {
+        if (jsonDecode(event)['type'] == 'DRIVER_READY' &&
+            !approved.isCompleted) {
+          approved.complete();
+        }
+      }, onError: (Object _) {
         if (mounted && _channel == c) stopShift('Connection failed');
       }, onDone: () {
         if (mounted && _channel == c) stopShift('Connection closed');
       });
       await c.ready.timeout(const Duration(seconds: 10));
+      if (!mounted || _channel != c) return;
+      final target = Uri.parse(getWsUrl('role=driver'));
+      if (target.scheme != 'wss' &&
+          !['127.0.0.1', 'localhost'].contains(target.host)) {
+        stopShift('Secure server required');
+        return;
+      }
+      c.sink.add(jsonEncode({
+        'type': 'AUTH_DRIVER',
+        'accessToken': supabase.auth.currentSession?.accessToken
+      }));
+      await approved.future.timeout(const Duration(seconds: 10));
       if (!mounted || _channel != c) return;
       setState(() {
         _isTracking = true;
@@ -2481,7 +2517,7 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
       });
       _positionStream = Geolocator.getPositionStream(
               locationSettings: const LocationSettings(
-                  accuracy: LocationAccuracy.high, distanceFilter: 2))
+                  accuracy: LocationAccuracy.high, distanceFilter: 8))
           .listen((pos) {
         if (!mounted || !_isTracking || _channel != c) return;
         final speedKmH = (pos.speed * 3.6).clamp(0.0, 80.0);
@@ -2501,7 +2537,8 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
           'lat': pos.latitude,
           'lng': pos.longitude,
           'speed': speedKmH,
-          'heading': pos.heading,
+          'heading': pos.heading.isFinite ? pos.heading : 0,
+          'occupied': occupied,
           'timestamp': DateTime.now().toIso8601String(),
         }));
       }, onError: (Object _) {
@@ -2684,8 +2721,10 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
                       child: SnapButton(
                         onTap: _isTracking || busy
                             ? null
-                            : () => setState(
-                                () => _selectedShuttleType = 'general'),
+                            : () => setState(() {
+                                  occupied = 0;
+                                  _selectedShuttleType = 'general';
+                                }),
                         color: !isFaculty
                             ? kBlue.withValues(alpha: 0.18)
                             : kSurface2,
@@ -2726,8 +2765,10 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
                       child: SnapButton(
                         onTap: _isTracking || busy
                             ? null
-                            : () => setState(
-                                () => _selectedShuttleType = 'faculty'),
+                            : () => setState(() {
+                                  occupied = 0;
+                                  _selectedShuttleType = 'faculty';
+                                }),
                         color: isFaculty
                             ? kGreen.withValues(alpha: 0.18)
                             : kSurface2,
@@ -2768,6 +2809,42 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
 
                   const SizedBox(height: 14),
 
+                  Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (!isFaculty)
+                          DropdownButton<int>(
+                              value: vehicle,
+                              items: [101, 102]
+                                  .map((i) => DropdownMenuItem(
+                                      value: i, child: Text('Bus $i')))
+                                  .toList(),
+                              onChanged: _isTracking || busy
+                                  ? null
+                                  : (id) => setState(() {
+                                        vehicle = id!;
+                                        occupied = 0;
+                                      })),
+                        IconButton(
+                            tooltip: 'Passenger off',
+                            onPressed: occupied == 0
+                                ? null
+                                : () => setState(() => occupied--),
+                            icon: const Icon(Icons.remove)),
+                        Text('$occupied/${isFaculty ? 20 : 40}'),
+                        IconButton(
+                            tooltip: 'Passenger on',
+                            onPressed: occupied >= (isFaculty ? 20 : 40)
+                                ? null
+                                : () => setState(() => occupied++),
+                            icon: const Icon(Icons.add)),
+                        if (!isFaculty && apiHost.isNotEmpty)
+                          IconButton(
+                              tooltip: 'Validate boarding pass',
+                              onPressed: () => validateRide(context, vehicle),
+                              icon: const Icon(Icons.qr_code_scanner))
+                      ]),
                   // Speedometer + Coords + Start/End
                   Row(children: [
                     // Speedometer

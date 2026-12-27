@@ -391,7 +391,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
 @keyframes fxrise2{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#fx-intro{display:none}}
 </style>
-<link rel="stylesheet" href="wayline-ui/theme.css"><script src="wayline-ui/shared.js"></script></head>
+<link rel="stylesheet" href="wayline-ui/theme.css"><script src="wayline-ui/shared.js"></script><style>@font-face{font-family:Tamil;src:url(wayline-ui/tamil.woff2)}@font-face{font-family:Hindi;src:url(wayline-ui/devanagari.woff2)}</style></head>
 <body data-page="portal" class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen pb-24">
 <div id="fx-intro"><svg viewBox="0 0 168 168"><circle class="ring" cx="84" cy="84" r="70"/><circle class="glow" cx="84" cy="84" r="70"/><g class="bus"><rect x="44" y="52" width="80" height="54" rx="11" fill="#fff"/><rect x="52" y="60" width="26" height="18" rx="4" fill="#0d3b66"/><rect x="84" y="60" width="32" height="18" rx="4" fill="#0d3b66"/><rect x="44" y="88" width="80" height="6" fill="#f4a21d"/></g><circle class="wheel" cx="64" cy="108" r="8" fill="#f4a21d" stroke="#082a4a" stroke-width="3"/><circle class="wheel" cx="104" cy="108" r="8" fill="#f4a21d" stroke="#082a4a" stroke-width="3"/></svg><div class="word" aria-label="VIT Shuttle"></div><div class="tag">Campus transit, on time</div></div>
 
@@ -421,7 +421,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
 
   <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
    <div id="commute">
-    <div id="planner"></div><button id="ticket" onclick="toggleQRModal()"><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span><span>Demo boarding pass<small data-trip></small><small id="passTimer">VALID 14m 58s</small></span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    <div id="planner"></div><button id="ticket" onclick="waylineTab('Pass')"><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span><span>Demo boarding pass<small data-trip></small><small id="passTimer">VALID 14m 58s</small></span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
     <section id="tools"><h2>Campus access</h2><div><button onclick="openStudentPortalModal()"><span class="material-symbols-outlined" aria-hidden="true">school</span>Student</button><button onclick="openFacultyPortalModal()"><span class="material-symbols-outlined" aria-hidden="true">local_library</span>Faculty</button><button onclick="openDriverConsoleModal()"><span class="material-symbols-outlined" aria-hidden="true">directions_bus</span>Driver</button><button onclick="openAdminConsoleModal()"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Admin</button><button onclick="openVisitorGuideModal()"><span class="material-symbols-outlined" aria-hidden="true">info</span>Visitor</button></div></section>
     <div hidden><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 uppercase" id="driverStatusBadge">SHIFT ACTIVE</span></div>
    </div>
@@ -449,30 +449,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
 </div></div></main>
 
   <!-- Bottom Navigation Bar -->
-  <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 max-w-md mx-auto">
-    <div class="flex items-center justify-around px-2">
-      <a href="portal.html" class="flex flex-col items-center justify-center text-sky-600 font-bold px-2 py-1">
-        <span class="material-symbols-outlined text-xl">home</span>
-        <span class="text-[10px] tracking-tight mt-0.5">Home</span>
-      </a>
-      <a href="map.html" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
-        <span class="material-symbols-outlined text-xl">map</span>
-        <span class="text-[10px] tracking-tight mt-0.5">Map</span>
-      </a>
-      <button onclick="openRoutesModal()" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
-        <span class="material-symbols-outlined text-xl">alt_route</span>
-        <span class="text-[10px] tracking-tight mt-0.5">Routes</span>
-      </button>
-      <button onclick="toggleQRModal()" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
-        <span class="material-symbols-outlined text-xl">qr_code_2</span>
-        <span class="text-[10px] tracking-tight mt-0.5">Pass</span>
-      </button>
-      <button onclick="toggleNotificationHub()" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
-        <span class="material-symbols-outlined text-xl">notifications</span>
-        <span class="text-[10px] tracking-tight mt-0.5">Alerts</span>
-      </button>
-    </div>
-  </nav>
+  <nav class="fixed bottom-0 left-0 right-0 z-50 py-2"><div class="flex items-center justify-around"><button id="navBtnPortal" data-tab="Home" class="flex flex-col items-center justify-center text-sky-600"><span class="material-symbols-outlined">home</span><span>Home</span></button><button data-tab="Trips" class="flex flex-col items-center justify-center text-slate-500"><span class="material-symbols-outlined">route</span><span>Trips</span></button><button data-tab="Pass" class="flex flex-col items-center justify-center text-slate-500"><span class="material-symbols-outlined">qr_code_2</span><span>Pass</span></button><button data-tab="Profile" class="flex flex-col items-center justify-center text-slate-500"><span class="material-symbols-outlined">person</span><span>Profile</span></button><button id="navBtnMap" hidden style="display:none"></button></div></nav>
 
   <!-- ======================================================== -->
   <!-- FUNCTIONAL PORTAL MODALS -->
@@ -713,7 +690,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
   <!-- QR Modal -->
   <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl relative">
-      <button onclick="toggleQRModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
+      <button onclick="waylineTab('Pass')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
         <span class="material-symbols-outlined text-sm">close</span>
       </button>
       <div class="w-12 h-12 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto">
@@ -760,7 +737,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
         <span class="text-slate-500">Auto-refresh token:</span>
         <span class="text-emerald-600 font-bold font-mono">14s</span>
       </div>
-      <button onclick="toggleQRModal()" class="w-full py-2.5 bg-sky-600 text-white rounded-xl text-xs font-bold hover:bg-sky-700 transition">
+      <button onclick="waylineTab('Pass')" class="w-full py-2.5 bg-sky-600 text-white rounded-xl text-xs font-bold hover:bg-sky-700 transition">
         Done
       </button>
     </div>

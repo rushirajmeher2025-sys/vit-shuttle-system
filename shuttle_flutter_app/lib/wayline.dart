@@ -60,18 +60,40 @@ class Planner extends StatefulWidget {
 class _PlannerState extends State<Planner> {
   int from = 0, to = 3, phase = 0;
   bool walk = false, alert = false;
+  int lang = 0, notified = 0;
+  bool gps = false,
+      reminders = false,
+      fetching = false,
+      payments = false,
+      folded = false;
+  List<String> saved = [], history = [], classes = [];
+  String? live;
+  Timer? ticker;
+  void refresh(VoidCallback fn) {
+    if (mounted) setState(fn);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    loadPrefs();
+  }
+
   final zoom = TransformationController();
   final mapKey = GlobalKey();
   final scroll = ScrollController();
   Trip get trip => Trip(from, to, walk);
   @override
   void dispose() {
+    ticker?.cancel();
     zoom.dispose();
     scroll.dispose();
     super.dispose();
   }
 
   void change(int next) {
+    HapticFeedback.selectionClick();
+    if (phase == 0 && next > 0) record();
     setState(() {
       phase = next;
       if (next == 0) alert = false;
@@ -96,7 +118,7 @@ class _PlannerState extends State<Planner> {
                               decoration: InputDecoration(
                                   prefixIcon: const Icon(Icons.search),
                                   hintText:
-                                      origin ? 'Leaving from' : 'Going to'),
+                                      tr(origin ? 'Leaving from' : 'Going to')),
                               onChanged: (v) =>
                                   update(() => query = v.trim().toLowerCase())),
                           Flexible(
@@ -118,6 +140,8 @@ class _PlannerState extends State<Planner> {
     if (i == null || !mounted) return;
     zoom.value = Matrix4.identity();
     setState(() {
+      live = null;
+      notified = 0;
       if (origin) {
         from = i;
       } else {
@@ -137,8 +161,7 @@ class _PlannerState extends State<Planner> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(pass ? 'Shuttle pass' : 'Campus services',
-                          style: heading),
+                      Text(pass ? tr('Pass') : tr('Profile'), style: heading),
                       const SizedBox(height: 18),
                       if (pass) ...[
                         Icon(Icons.confirmation_number_outlined,
@@ -151,10 +174,12 @@ class _PlannerState extends State<Planner> {
                             padding: EdgeInsets.symmetric(vertical: 20),
                             child: Text('Preview only. Not valid for boarding.',
                                 textAlign: TextAlign.center)),
+                        if (payments || apiHost.isNotEmpty) Checkout(trip.bus),
                         FilledButton(
                             onPressed: () => Navigator.pop(ctx),
                             child: const Text('Done'))
-                      ] else
+                      ] else ...[
+                        preferences(ctx),
                         for (final role in UserRole.values)
                           ListTile(
                               leading: Icon(
@@ -175,6 +200,7 @@ class _PlannerState extends State<Planner> {
                                 plannedBus = trip.bus;
                                 widget.onRole(role);
                               })
+                      ]
                     ]))));
   }
 
@@ -211,7 +237,10 @@ class _PlannerState extends State<Planner> {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                            Text(walking ? 'Walk' : 'Bus ${trip.bus}',
+                            Text(
+                                walking
+                                    ? tr('Walk')
+                                    : '${tr('Bus')} ${trip.bus}',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800)),
                             Text(
@@ -233,7 +262,7 @@ class _PlannerState extends State<Planner> {
             Expanded(
                 child: Text(places[origin ? from : to],
                     style: const TextStyle(fontWeight: FontWeight.w700))),
-            Text(origin ? 'From' : 'To',
+            Text(tr(origin ? 'From' : 'To'),
                 style: TextStyle(color: kTextMuted, fontSize: 12))
           ])));
   Widget step(IconData icon, int m) =>
@@ -249,8 +278,13 @@ class _PlannerState extends State<Planner> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Plan your trip', style: heading),
-                Text('8:45 AM',
+                Text(tr('Plan your trip'), style: heading),
+                Text(
+                    trip.foot < trip.ride + 6
+                        ? '${tr('Walk')} · Faster'
+                        : trip.foot == trip.ride + 6
+                            ? 'Same ETA'
+                            : '${tr('Bus')} · Faster',
                     style: TextStyle(color: kTextMuted, fontSize: 12))
               ]),
           const SizedBox(height: 16),
@@ -275,7 +309,7 @@ class _PlannerState extends State<Planner> {
                   Text(walk ? 'Free' : 'INR 20',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                   if (!walk)
-                    Text('Departs 8:49 AM',
+                    Text(live ?? 'Demo · 8:49 AM',
                         style: TextStyle(fontSize: 12, color: kTextMuted))
                 ])
               ]),
@@ -283,7 +317,7 @@ class _PlannerState extends State<Planner> {
           FilledButton.icon(
               onPressed: () => change(walk ? 2 : 1),
               icon: const Icon(Icons.arrow_forward),
-              label: Text(walk ? 'Start walking' : 'View journey'))
+              label: Text(tr(walk ? 'Start walking' : 'View journey')))
         ] else ...[
           Row(children: [
             BackButton(onPressed: () => change(0)),
@@ -299,7 +333,9 @@ class _PlannerState extends State<Planner> {
             Text(walk
                 ? 'Follow the dotted route.'
                 : phase == 1
-                    ? 'Walk 2 min to the stop. Board at 8:49 AM.'
+                    ? live == null
+                        ? 'Walk 2 min to the stop. Demo departure 8:49 AM.'
+                        : 'Walk to the stop · $live'
                     : 'Get off at ${places[to]}, then walk 2 min.'),
             if (phase == 1) ...[
               const SizedBox(height: 12),
@@ -336,12 +372,12 @@ class _PlannerState extends State<Planner> {
                 }
                 change((phase + 1) % 4);
               },
-              child: Text([
+              child: Text(tr([
                 '',
                 'Simulate boarding',
                 'Simulate arrival',
                 'Plan another trip'
-              ][phase]))
+              ][phase])))
         ]
       ]);
   Widget diagram() => Stack(fit: StackFit.expand, children: [
@@ -442,6 +478,7 @@ class _PlannerState extends State<Planner> {
                         : Icons.dark_mode_outlined),
                     onPressed: () {
                       night.value = !night.value;
+                      store?.setBool('darkMode', night.value);
                       setState(() {});
                     }),
                 IconButton(
@@ -457,10 +494,33 @@ class _PlannerState extends State<Planner> {
                 borderRadius: BorderRadius.circular(24),
                 elevation: 3,
                 shadowColor: Colors.black26,
-                child: SingleChildScrollView(
-                    controller: scroll,
-                    padding: const EdgeInsets.all(20),
-                    child: board()));
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (!wide)
+                    GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => folded = !folded),
+                        onVerticalDragEnd: (v) => setState(
+                            () => folded = (v.primaryVelocity ?? 0) > 0),
+                        child: Center(
+                            child: Container(
+                                width: 42,
+                                height: 4,
+                                margin: const EdgeInsets.symmetric(vertical: 9),
+                                decoration: BoxDecoration(
+                                    color: kBorder,
+                                    borderRadius: BorderRadius.circular(3))))),
+                  if (folded && !wide)
+                    ListTile(
+                        title: Text(places[to]),
+                        trailing: Text('${trip.minutes} min'),
+                        onTap: () => setState(() => folded = false))
+                  else
+                    Flexible(
+                        child: SingleChildScrollView(
+                            controller: scroll,
+                            padding: const EdgeInsets.all(20),
+                            child: board()))
+                ]));
             if (wide) {
               return Row(children: [
                 SizedBox(
@@ -564,6 +624,7 @@ class CampusPainter extends CustomPainter {
       canvas.drawCircle(o, 6, p..color = kSurface);
       label(places[i], o + Offset(0, o.dy > 400 ? 32 : -30), kText);
     }
+    final heading = metric.getTangentForOffset(metric.length * progress);
     final at = metric.getTangentForOffset(metric.length * progress)?.position ??
         coords[trip.from];
     canvas.drawRRect(
@@ -571,6 +632,19 @@ class CampusPainter extends CustomPainter {
             Rect.fromCenter(center: at, width: 76, height: 40),
             const Radius.circular(13)),
         p..color = kText);
+    if (heading != null && !trip.walking) {
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.rotate(heading.angle * -1);
+      canvas.drawPath(
+          Path()
+            ..moveTo(42, 0)
+            ..lineTo(32, -7)
+            ..lineTo(32, 7)
+            ..close(),
+          p..color = kBlue);
+      canvas.restore();
+    }
     label(trip.walking ? 'Walk' : '${trip.bus}', at, kSurface);
   }
 

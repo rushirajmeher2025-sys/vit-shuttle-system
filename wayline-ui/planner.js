@@ -21,6 +21,210 @@ const icon=k=>'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentC
 const stops=[["Men’s Hostels",125,448],["Main Gate",290,470],["Library",290,307],["SJT",478,172],["Tech Tower",478,307],["Food Court",125,307],["Main Building",478,470],["Ladies’ Hostels",125,172],["PRP",290,172]]
 const lines=[[0,5,2,8,3,4,6,1],[7,8,3,4,2,5,0,1,6]]
 let start=0,end=3,walk=false,phase=0,remind=false,scale=1,dx=0,dy=0,map=$('#city'),timer
+const geo=[[12.97381,79.164065],[12.968634,79.156367],[12.968807,79.15694],[12.971847,79.163585],[12.9705,79.1592],[12.969718,79.158588],[12.9698,79.1578],[12.968256,79.159605],[12.972287,79.16609]]
+const strings={
+'Plan your trip':['பயணத் திட்டம்','यात्रा की योजना'],'From':['இருந்து','से'],'To':['வரை','तक'],'Walk':['நடை','पैदल'],'Bus':['பேருந்து','बस'],'View journey':['பயணம் பார்க்க','यात्रा देखें'],'Start walking':['நடக்கத் தொடங்கு','पैदल चलें'],'Home':['முகப்பு','होम'],'Trips':['பயணங்கள்','यात्राएँ'],'Pass':['பாஸ்','पास'],'Profile':['சுயவிவரம்','प्रोफ़ाइल'],'Language':['மொழி','भाषा'],'Saved stops':['சேமித்த இடங்கள்','सहेजे गए स्टॉप'],'Recent trips':['சமீபப் பயணங்கள்','हाल की यात्राएँ'],'Class timetable':['வகுப்பு அட்டவணை','समय सारणी'],'Use nearest stop':['அருகிலுள்ள நிறுத்தம்','निकटतम स्टॉप'],'Reminders':['நினைவூட்டல்கள்','रिमाइंडर'],'Fleet map':['பேருந்து வரைபடம்','बस मानचित्र'],'Save destination':['இடத்தை சேமி','गंतव्य सहेजें'],'Sign in':['உள்நுழை','साइन इन'],'Free':['இலவசம்','मुफ़्त'],'Simulate boarding':['ஏறும் மாதிரி','बस में चढ़ें'],'Simulate arrival':['வருகை மாதிரி','गंतव्य पर पहुँचें'],'Plan another trip':['அடுத்த பயணம்','नई यात्रा'],'Remind me before arrival':['வருகை நினைவூட்டல்','आगमन का रिमाइंडर'],'Reminder on':['நினைவூட்டல் செயலில்','रिमाइंडर चालू'],'Leaving from':['புறப்படும் இடம்','प्रस्थान'],'Going to':['சேரும் இடம்','गंतव्य'],'Security':['பாதுகாப்பு','सुरक्षा'],'Add class':['வகுப்பு சேர்','कक्षा जोड़ें'],'Settings':['அமைப்புகள்','सेटिंग्स']}
+const defaults={lang:0,saved:[],history:[],classes:[],gps:false,alerts:false}
+let prefs=defaults,token='',account='',uid='',fleet=[],driver,watch,ready=false,lastAlert='',pending=false
+try{prefs={...defaults,...JSON.parse(localStorage.getItem('wayline.v2')||'{}')}}catch{}
+const t=k=>strings[k]?.[prefs.lang-1]||k
+const persist=()=>{try{localStorage.setItem('wayline.v2',JSON.stringify(prefs))}catch{notify('Storage unavailable')}}
+const distance=(lat,lng,i)=>Math.hypot((geo[i][0]-lat)*111195,(geo[i][1]-lng)*108390)
+const current=()=>fleet.find(v=>v.shuttleId.endsWith(String(trip().id))&&Date.now()-Date.parse(v.lastUpdated)<90000)
+function estimate(){
+ const v=current()
+ if(!v)return null
+ const wait=Math.ceil(distance(v.lat,v.lng,start)*1.25/Math.max(100,Math.min(550,v.speed*1000/60)))
+ return {wait,seats:v.occupied==null?null:v.capacity-v.occupied}
+}
+function tell(text){
+ notify(text)
+ if(prefs.alerts&&window.Notification?.permission==='granted')try{new Notification('Wayline',{body:text})}catch{}
+}
+function locatePickup(){
+ if(!navigator.geolocation)return notify('GPS unavailable')
+ navigator.geolocation.getCurrentPosition(({coords:c})=>{
+ const ds=geo.map((_,i)=>distance(c.latitude,c.longitude,i)),j=ds.indexOf(Math.min(...ds))
+ if(ds[j]>1500||c.accuracy>500)return notify('Outside campus or low GPS accuracy')
+ if(j===end||phase)return notify('Nearest stop: '+stops[j][0])
+ start=j;vip=false;render();notify('Pickup · '+stops[j][0])
+ },()=>notify('Location unavailable. Choose a stop manually.'),{maximumAge:60000,timeout:9000})
+}
+const apiBase=window.WAYLINE_URL|| (location.protocol==='file:'?'':location.origin)
+async function api(action,data){
+ if(!apiBase)throw Error('Open the hosted app for online services.')
+ const response=await fetch(apiBase+'/api/wayline/'+action,{method:data?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(12000)})
+ if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Online service unavailable')
+ const obj=await response.json();if(!response.ok)throw Error(obj.error||'Service unavailable')
+ return obj
+}
+const entry=(a,label,k='chevron-right',extra='')=>btn(a,icon(k)+t(label),'item',extra)
+const attr=i=>'data-i="'+i+'"'
+function trips(){
+ popup(t('Trips'),entry('fleet','Fleet map','locate')+'<a class="item" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin='+geo[start]+'&destination='+geo[end]+'&travelmode=walking">Walking directions to '+stops[end][0]+'</a>'+entry('save',prefs.saved.includes(end)?'Unsave '+stops[end][0]:'Save destination','bookmark')+
+ '<h3>'+t('Saved stops')+'</h3>'+prefs.saved.map(i=>entry('place',stops[i][0],'map-pin',attr(i))).join('')+
+ '<h3>'+t('Recent trips')+'</h3>'+prefs.history.map(([a,b,w],i)=>entry('repeat',stops[a][0]+' → '+stops[b][0],w?'footprints':'bus',attr(i))).join('')+
+ '<h3>'+t('Class timetable')+'</h3>'+prefs.classes.map(([day,time,d],i)=>entry('removeClass',['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day]+' '+time+' · '+stops[d][0],'x',attr(i))).join('')+
+ '<select id="day" aria-label="Weekday" class="search">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>'<option value="'+i+'" '+(i===new Date().getDay()?'selected':'')+'>'+n+'</option>').join('')+'</select><input aria-label="Class time" class="search" type="time" value="09:00">'+btn('class',t('Add class')+' · '+stops[end][0],'primary'))
+}
+function profile(){
+ popup(t('Profile'),'<label>'+t('Language')+'<select class="search" id="language">'+['English','தமிழ்','हिन्दी'].map((n,i)=>'<option value="'+i+'" '+(prefs.lang===i?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
+ entry('gps',t('Use nearest stop')+' · '+(prefs.gps?'On':'Off'),'locate')+entry('alerts',t('Reminders')+' · '+(prefs.alerts?'On':'Off'),'bell')+
+ '<a class="item" href="tel:+914162202527">'+t('Security')+' · VIT hostel · 0416 220 2527</a>'+
+ (token?entry('logout','Sign out'):entry('login','Sign in'))+
+ (account==='driver'?entry('drive','Driver shift','bus'):'')+
+ (account==='admin'?entry('admin','Admin console'):'')+
+ (driver?entry('stopShift','End shift'):'')+
+ entry('clear','Clear saved preferences and trips','rotate-ccw')+'<small>Reminders run while Wayline is open. Data stays on this device.</small>')
+ $('#language').onchange=e=>{prefs.lang=+e.target.value;persist();render();profile()}
+}
+function pass(){
+ const order=uid&&prefs.orders?.[uid]
+ popup(t('Pass'),'<div class="stamp">'+icon('ticket')+'<strong>Bus '+(order?.bus||trip().id)+'</strong>'+(order?'Single ride':stops[start][0]+' → '+stops[end][0])+'</div>'+
+ (!token?entry('login','Sign in'):'')+
+ (order&&token&&/^https:\/\/[a-zA-Z0-9./_-]+$/.test(order.url)?'<a class="item" href="'+order.url+'" target="_blank" rel="noopener">Open UPI payment</a>'+btn('verify','Check payment / show QR','primary')+entry('discard','Remove order from device'):
+ !ready||!token||vip?'<p>Preview only · No boarding authorization</p>':btn('buy','Pay ₹20 via UPI','primary'))+
+ ((account==='driver'||account==='admin')?entry('scan','Validate boarding code'):''))
+}
+function login(){
+ popup(t('Sign in'),'<input class="search" type="email" autocomplete="username" placeholder="VIT email"><input class="search" type="password" autocomplete="current-password" placeholder="Password">'+btn('signin',t('Sign in'),'primary')+'<p class="muted">Use your existing campus shuttle account.</p>')
+}
+function drive(){
+ popup('Driver shift','<select class="search" id="vehicleId"><option>101</option><option>102</option><option>201</option></select><label>Passengers aboard<input class="search" id="count" type="number" min="0" max="40" value="0"></label>'+btn('startShift',driver?'Update occupancy':'Start GPS sharing','primary')+entry('scan','Validate boarding code')+(driver?entry('stopShift','End shift'):''))
+ if(driver){$('#vehicleId').value=driver.bus;$('#vehicleId').disabled=true;$('#count').value=driver.count}
+}
+function stopShift(){
+ const old=driver;driver=null;old?.close()
+ if(watch!=null)navigator.geolocation.clearWatch(watch)
+ watch=null
+}
+function share(){
+ const bus=$('#vehicleId').value,count=Number($('#count').value)
+ if(!Number.isInteger(count)||count<0||count>(bus==='201'?20:40))throw Error('Invalid passenger count')
+ if(driver){driver.count=count;driver.sendFix?.();return}
+ const id=bus==='201'?'vit_faculty_shuttle_201':'vit_general_bus_'+bus
+ const socket=new WebSocket(apiBase.replace(/^http/,'ws')+'/?role=driver&shuttleId='+id)
+ driver=socket;socket.count=count;socket.bus=bus
+ socket.onopen=()=>socket.send(JSON.stringify({type:'AUTH_DRIVER',accessToken:token}))
+ socket.onmessage=e=>{
+ const m=JSON.parse(e.data)
+ if(m.type==='DRIVER_READY'){
+ watch=navigator.geolocation.watchPosition(({coords:c})=>{
+ socket.sendFix=()=>{if(socket.readyState===1)socket.send(JSON.stringify({type:'LOCATION_UPDATE',shuttleId:id,occupied:socket.count,lat:c.latitude,lng:c.longitude,speed:(c.speed||0)*3.6,heading:c.heading||0}))}
+ socket.sendFix()
+ },()=>{stopShift();notify('GPS unavailable. Shift ended.')},{enableHighAccuracy:true,maximumAge:5000})
+ notify('Shift active · End from Profile')
+ }else if(m.type==='VALIDATION_ERROR')notify('Outside service area')
+ }
+ socket.onclose=()=>{if(driver===socket){stopShift();notify('Shift disconnected')}}
+}
+window.addEventListener('pagehide',stopShift)
+async function action(a,i){
+ const d=$('dialog')
+ if(a==='save'){prefs.saved=prefs.saved.includes(end)?prefs.saved.filter(x=>x!==end):[end,...prefs.saved];persist();trips()}
+ if(a==='repeat'){[start,end,walk]=prefs.history[i];vip=false;phase=0;remind=false;d.close();render()}
+ if(a==='class'){const time=$('input[type=time]').value;if(!time)return;prefs.classes.push([+$('#day').value,time,end]);persist();trips()}
+ if(a==='removeClass'){prefs.classes.splice(i,1);persist();trips()}
+ if(a==='clear'&&confirm('Clear saved trips, classes and preferences?')){prefs={...defaults,saved:[],classes:[],history:[],gps:false,alerts:false,lang:0,orders:prefs.orders};persist();profile();render()}
+ if(a==='gps'){prefs.gps=!prefs.gps;persist();d.close();if(prefs.gps)locatePickup()}
+ if(a==='alerts'){prefs.alerts=!prefs.alerts;persist();if(prefs.alerts&&window.Notification?.permission==='default')await Notification.requestPermission();profile()}
+ if(a==='login')login()
+ if(a==='signin'){
+ const {url,key}=await api('config')
+ if(!url?.startsWith('https://')||!key)throw Error('Sign-in is not configured')
+ const res=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:$('input[type=email]').value.trim(),password:$('input[type=password]').value})})
+ if(!res.ok)throw Error('Sign-in failed')
+ token=(await res.json()).access_token;const me=await api('me');account=me.role;uid=me.id;profile()
+ }
+ if(a==='logout'){token=account=uid='';stopShift();profile()}
+ if(a==='admin'){d.close();document.querySelector('#adminModalSPA,#adminModal')?.classList.remove('hidden')}
+ if(a==='drive')drive()
+ if(a==='startShift'){share();d.close()}
+ if(a==='stopShift'){stopShift();profile()}
+ if(a==='buy'){const bus=trip().id;const result=await api('checkout',{bus});prefs.orders={...prefs.orders,[uid]:{...result,bus}};persist();pass()}
+ if(a==='discard'&&confirm('Remove this payment link? This cannot refund or cancel a payment.')){delete prefs.orders[uid];persist();pass()}
+ if(a==='verify'){
+ const info=await api('ticket',{code:prefs.orders[uid].code})
+ popup('Bus '+info.bus,'<img style="display:block;margin:auto" alt="Single use boarding QR" src="'+info.qr+'"><p style="overflow-wrap:anywhere">'+prefs.orders[uid].code+'</p><p>Expires '+new Date(info.expires).toLocaleTimeString()+'</p>')
+ }
+ if(a==='scan'){
+ popup('Validate pass','<select id="redeemBus" class="search"><option>101</option><option>102</option></select><input class="search" placeholder="Scan or paste boarding code">'+btn('redeem','Validate and use','primary'))
+ $('#redeemBus').value=driver?.bus||'101'
+ }
+ if(a==='redeem'){const result=await api('redeem',{code:$('input').value.trim(),bus:+$('#redeemBus').value});popup('Boarding accepted','Bus '+result.bus+' · Ticket used')}
+}
+function record(){
+ prefs.history=[[start,end,walk],...prefs.history.filter(([x,y])=>x!==start||y!==end)].slice(0,8);persist()
+}
+function suggest(){
+ const now=new Date(),minute=now.getHours()*60+now.getMinutes()
+ const next=prefs.classes.map(([d,time,i])=>[d,Number(time.slice(0,2))*60+Number(time.slice(-2))-minute,i]).filter(([d,m])=>d===now.getDay()&&m>=0&&m<=60).sort((a,b)=>a[1]-b[1])[0]
+ if(next&&next[2]!==start){end=next[2];walk=trip().foot<trip().ride+6;notify('Class · '+stops[end][0]+' · Leave in '+Math.max(0,next[1]-trip().mins)+' min')}
+ else if(prefs.history.length)[start,end,walk]=prefs.history[0]
+}
+async function poll(){
+ if(document.hidden||!apiBase)return
+ try{const data=await api('fleet');ready=data.payments;fleet=data.vehicles}catch{ready=false;fleet=[]}
+ const v=current(),est=estimate()
+ if(v&&typeof spaMarkers!=='undefined')spaMarkers[trip().id]?.setLatLng([v.lat,v.lng])
+ if(!est||est.wait>4)lastAlert=''
+ if(phase<2&&est&&prefs.alerts&&!walk&&est.wait<=2&&lastAlert!==v.shuttleId){tell('Bus '+trip().id+' · Pickup in about '+est.wait+' min');lastAlert=v.shuttleId}
+ if(phase===2&&remind&&v&&distance(v.lat,v.lng,end)<220){tell('Approaching '+stops[end][0]);remind=false}
+ if(!phase)updateSummary();window.liveBus101=fleet.some(v=>v.shuttleId.endsWith('101'))
+}
+function updateSummary(){
+ const est=estimate(),box=$('.time');if(!box)return
+ if(est&&!walk)box.innerHTML=(est.seats==null?'Occupancy unknown':est.seats===0?'Full · Walk instead':est.seats+' seats')+'<small>GPS · ~'+est.wait+' min to pickup</small>'
+ else if(!walk)box.innerHTML=(vip?'Faculty · Free':'₹20')+'<small>Demo departure 8:49 AM</small>'
+}
+function localize(){
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+ while(walker.nextNode()){
+ const n=walker.currentNode
+ if(n.parentNode.tagName==='STYLE')continue
+ const v=n.nodeValue.trim()
+ if(strings[v])n.nodeValue=t(v)
+ else if(/^Bus \d+$/.test(v))n.nodeValue=t('Bus')+v.slice(3)
+ }
+ document.querySelectorAll('[data-tab]').forEach(b=>b.lastChild.textContent=t(b.dataset.tab))
+}
+function tab(name){
+ if($('dialog').open)$('dialog').close()
+ if(document.getElementById('tab-portal')?.classList.contains('hidden'))switchTab('portal')
+ if(name==='Trips')trips()
+ if(name==='Profile')profile()
+ if(name==='Pass')pass()
+ if(name==='Home')window.scrollTo(0,0)
+}
+window.waylineTab=tab
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab)
+const visitor=document.querySelector('#tools button:last-child')
+if(visitor)visitor.onclick=()=>popup('Visitors','Choose your stops on Home. The demo map works offline. Sign in to purchase a ticket where enabled.')
+document.querySelectorAll('#tools button').forEach((b,i)=>{if(i<4)b.onclick=()=>i===0?pass():i===1?profile():account===(i===2?'driver':'admin')?action(i===2?'drive':'admin'):login()})
+root.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-do]');if(!b)return
+ navigator.vibrate?.(8)
+ if(b.dataset.do==='fleet'){$('dialog').close();return}
+ if(pending)return
+ try{pending=true;await action(b.dataset.do,+b.dataset.i)}
+ catch(err){if($('dialog').open){let p=$('#problem');if(!p){p=document.createElement('p');p.id='problem';p.role='alert';$('#panel').append(p)}p.textContent=err.message}else notify(err.message)}
+ finally{pending=false}
+})
+root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=password]'))$('[data-do=signin]')?.click()})
+let y0
+$('#sheet').addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true})
+$('#sheet').addEventListener('touchend',e=>{
+ if(innerWidth>800||$('#sheet').scrollTop>0)return
+ const delta=e.changedTouches[0].clientY-y0
+ if(Math.abs(delta)>62){$('#sheet').classList.toggle('folded',delta>0);fit()}
+},{passive:true})
+root.append(Object.assign(document.createElement('style'),{textContent:`
+:host{font-family:Manrope,Tamil,Hindi,sans-serif}
+h3{font-size:14px;margin:20px 0 3px}select{color:var(--ink)}
+.mode button{position:relative}.mode .fast:after{content:'✓';position:absolute;right:6px;top:5px;font-size:12px;color:var(--accent)}
+@media(max-width:800px){#sheet.folded .enter>*:not(:first-child){display:none}main:has(.folded) #map{height:65dvh}#sheet:before{content:'';display:block;width:35px;height:4px;border-radius:5px;background:var(--rule);margin:-10px auto 8px}}
+`}))
+
 function trip(){
  const index=start===7||end===7?1:0,l=lines[index],a=l.indexOf(start),b=l.indexOf(end),path=l.slice(Math.min(a,b),Math.max(a,b)+1)
  if(a>b)path.reverse()
@@ -50,20 +254,26 @@ function draw(){
   let chosen=i===start||i===end,active=path.includes(i)
   s+='<g transform="translate('+x+' '+y+')" data-do="place" data-i="'+i+'" style="cursor:pointer"><circle r="20" fill="transparent"/><circle r="'+(chosen?12:7)+'" stroke-width="4" stroke="'+(active?'var(--accent)':'var(--sub)')+'" fill="var(--paper)"/><text y="'+(y>400?42:-24)+'" text-anchor="middle" fill="'+(chosen?'var(--ink)':'var(--sub)')+'" stroke="var(--land)" stroke-width="6" paint-order="stroke" font-size="'+(chosen?23:19)+'" font-weight="800">'+name+'</text></g>'
  })
- s+='<g id="vehicle"><rect x="-42" y="-22" width="84" height="44" rx="15" fill="var(--ink)" stroke="var(--paper)" stroke-width="3"/><text y="7" text-anchor="middle" fill="var(--paper)" font-size="20" font-weight="800">'+(walk?'Walk':id)+'</text></g>'
+ s+='<g id="vehicle"><path id="heading" fill="var(--accent)" d="M46 -8L59 0L46 8Z"/><rect x="-42" y="-22" width="84" height="44" rx="15" fill="var(--ink)" stroke="var(--paper)" stroke-width="3"/><text y="7" text-anchor="middle" fill="var(--paper)" font-size="20" font-weight="800">'+(walk?'Walk':id)+'</text></g>'
  map.innerHTML=s;map.setAttribute('aria-label','Demo route from '+stops[start][0]+' to '+stops[end][0]);position();fit()
  if(phase===2&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   const line=$('#line'),marker=$('#vehicle'),t=performance.now()
   requestAnimationFrame(function travel(now){
     if(!marker.isConnected)return
     let u=Math.min(1,(now-t)/4200),pt=line.getPointAtLength(line.getTotalLength()*(.14+.54*u))
+    angle(line,pt,line.getTotalLength()*(.14+.54*u))
     marker.setAttribute('transform','translate('+pt.x+' '+pt.y+')')
     if(u<1)requestAnimationFrame(travel)
   })
  }
 }
+function angle(line,p,n){
+ const a=line.getPointAtLength(n-2),b=line.getPointAtLength(n+2)
+ $('#heading').setAttribute('transform','rotate('+Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI+')')
+}
 function position(){
  const line=$('#line'),p=line.getPointAtLength(line.getTotalLength()*(phase===3?1:phase===2?.68:.14))
+ angle(line,p,line.getTotalLength()*(phase===3?1:phase===2?.68:.14))
  $('#vehicle').setAttribute('transform','translate('+p.x+' '+p.y+')')
 }
 function fit(){if(!map.clientWidth)return;
@@ -79,26 +289,26 @@ function btn(action,label,cls='',extra=''){return '<button class="'+cls+'" data-
 function row(a,b){return '<div class="row">'+a+b+'</div>'}
 function render(){
  const {ride,path,foot,id,mins}=trip()
- const mode=(isWalk,m)=>btn(isWalk?'walk':'bus',icon(isWalk?'footprints':'bus')+'<span>'+(isWalk?'Walk':'Bus '+id)+'<small>'+clock(m)+'</small></span>','','aria-pressed="'+(walk===isWalk)+'"')
+ const mode=(isWalk,m)=>btn(isWalk?'walk':'bus',icon(isWalk?'footprints':'bus')+'<span>'+(isWalk?'Walk':'Bus '+id)+'<small>'+clock(m)+'</small></span>',(isWalk?foot<ride+6:foot>=ride+6)?'fast':'','aria-pressed="'+(walk===isWalk)+'"')
  const step=(key,label)=>'<span class="step">'+icon(key)+label+'</span>'
- let title=row('<h1>Plan your trip</h1>','<small>8:45 AM</small>')
+ let title=row('<h1>Plan your trip</h1>','<small>'+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'</small>')
  let inputs='<div class="selector">'+btn('from','<span class="dot"></span>'+stops[start][0]+'<small>From</small>','line')+btn('to','<span class="pin">'+icon('map-pin')+'</span>'+stops[end][0]+'<small>To</small>','line')+'</div>'
  let modes='<div class="mode">'+mode(false,ride+6)+mode(true,foot)+'</div>'
- let detail=row('<div class="big">'+mins+' min</div>','<div class="time">'+(walk?'Free':vip?'Faculty · Free':'₹20')+'<small>'+(walk?'':'Departs 8:49 AM')+'</small></div>')
+ let detail=row('<div class="big">'+mins+' min</div>','<div class="time">'+(walk?'Free':vip?'Faculty · Free':'₹20')+'<small>'+(walk?'':'Demo departure 8:49 AM')+'</small></div>')
  let steps='<div class="steps">'+(walk?step('footprints','Walk directly to '+stops[end][0]):step('footprints','2 min')+'<i></i>'+step('clock','2 min')+'<i></i>'+step('bus',ride+' min')+'<i></i>'+step('footprints','2 min'))+'</div>'
  let content=title+inputs+modes+detail+btn('go',(walk?'Start walking':'View journey')+icon('arrow-right'),'primary')
  if(phase){
  let list=path.map((i,n)=>'<div class="item">'+icon(n===0?'navigation':'map-pin')+stops[i][0]+'<span class="spacer"></span><small>'+clock(walk?Math.round(n*foot/(path.length-1)):4+Math.round(n*ride/(path.length-1)))+'</small></div>').join('')
  content=row(btn('reset',icon('arrow-left'),'','aria-label="Back to planner"'),'<span class="eyebrow">Simulated journey</span>')+'<h1 class="gap">'+(phase===3?'Arrived at ':walk?'Walk to ':'Bus '+id+' to ')+stops[end][0]+'</h1>'
  if(phase===3)content+='<p>Arrival '+clock(mins)+' · '+mins+' min</p>'+btn('reset','Plan another trip','primary')
- else content+='<p>'+(walk?'Follow the dotted route.':phase===1?'Walk 2 min to the stop. Board at 8:49 AM.':'Get off at '+stops[end][0]+', then walk 2 min.')+'</p>'+(phase===1?steps:'')+list+'<p class="gap">Arrive by '+clock(mins)+'</p>'+btn('remind',icon(remind?'check':'bell')+(remind?'Reminder on':'Remind me before arrival'))+btn('next',phase===1?'Simulate boarding':'Simulate arrival','primary')
+ else content+='<p>'+(walk?'Follow the dotted route.':phase===1?'Walk 2 min to the stop. Check the departure before boarding.':'Get off at '+stops[end][0]+', then walk 2 min.')+'</p>'+(phase===1?steps:'')+list+'<p class="gap">Arrive by '+clock(mins)+'</p>'+btn('remind',icon(remind?'check':'bell')+(remind?'Reminder on':'Remind me before arrival'))+btn('next',phase===1?'Simulate boarding':'Simulate arrival','primary')
  }
  syncTrip(id,stops[start][0],stops[end][0])
  if(!walk&&phase>0&&phase!==3)content+=btn('fleet',icon('locate')+'Find bus '+id+' on fleet map','routeLink')
- $('#sheet').innerHTML='<div class="enter">'+content+'</div>';draw()
+ $('#sheet').innerHTML='<div class="enter">'+content+'</div>';draw();localize();updateSummary()
 }
 function popup(title,body){
- $('#panel').innerHTML=row('<h2>'+title+'</h2>',btn('close',icon('x'),'','aria-label="Close"'))+body;$('dialog').showModal()
+ if($('dialog').open)$('dialog').close();$('#panel').innerHTML=row('<h2>'+title+'</h2>',btn('close',icon('x'),'','aria-label="Close"'))+body;$('dialog').showModal()
 }
 function notify(t){clearTimeout(timer);$('#toast').textContent=t;timer=setTimeout(()=>$('#toast').textContent='',2600)}
 for(let a of ['plus','minus','locate'])$('[data-do='+a+']').innerHTML=icon(a)
@@ -106,17 +316,18 @@ root.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]');if(!b)return
  const a=b.dataset.do,i=Number(b.dataset.i),d=$('dialog')
  if(a==='close')return d.close()
- if(a==='fleet')return openFleet()
+ if(!['fleet','plus','minus','locate','from','to','place','origin','walk','bus','go','reset','next','remind','pass'].includes(a))return
+ if(a==='fleet'){d.close();return openFleet()}
  if(['plus','minus','locate'].includes(a)){if(a==='locate'){dx=dy=0;scale=1}else scale=Math.min(3,Math.max(.85,scale*(a==='plus'?1.25:.8)));return fit()}
  if(a==='pass')return popup('Shuttle pass','<div class="stamp">'+icon('ticket')+'<strong>Bus '+trip().id+'</strong>'+stops[start][0]+' → '+stops[end][0]+'<p class="gap">₹20 · Single ride</p></div><p class="muted">Preview only. No payment or boarding authorization.</p>'+btn('close','Done','primary'))
  if(a==='from'||a==='to'){
- popup(a==='from'?'Leaving from':'Going to','<input class="search" aria-label="Search campus stops" placeholder="Search campus stops">'+stops.map(([name],j)=>j===(a==='from'?end:start)?'':btn(a==='from'?'origin':'place',icon('map-pin')+name+icon('chevron-right'),'item','data-i="'+j+'"')).join('')+'<p hidden>No stops found</p>')
+ popup(a==='from'?'Leaving from':'Going to','<input class="search" aria-label="Search campus stops" placeholder="Search campus stops">'+stops.map(([name],j)=>j===(a==='from'?end:start)?'':btn(a==='from'?'origin':'place',icon(prefs.saved.includes(j)?'bookmark':'map-pin')+name+icon('chevron-right'),'item','data-i="'+j+'"')).join('')+'<p hidden>No stops found</p>')
  const q=$('input');q.focus();q.oninput=()=>{root.querySelectorAll('dialog .item').forEach(x=>x.style.display=x.textContent.toLowerCase().includes(q.value.toLowerCase().trim())?'':'none');$('dialog p').hidden=!!$('dialog .item:not([style*="none"])')};return
  }
  if(a==='origin'||a==='place'){vip=false;if(a==='origin')start=i;else if(i!==start)end=i;else return notify('Choose a different destination');d.close();phase=0;remind=false;dx=dy=0;scale=1}
  if(a==='walk'||a==='bus')walk=a==='walk'
- if(a==='go'){phase=walk?2:1;$('#sheet').scrollTop=0}
- if(a==='next'){if(phase===2&&remind){remind=false;notify('Approaching '+stops[end][0]);b.textContent='Confirm arrival';return}phase++}
+ if(a==='go'){record();phase=walk?2:1;$('#sheet').scrollTop=0}
+ if(a==='next'){if(phase===2&&remind){remind=false;tell('Approaching '+stops[end][0]);b.textContent='Confirm arrival';return}phase++}
  if(a==='reset'){phase=0;remind=false;$('#toast').textContent=''}
  if(a==='remind'){remind=!remind;b.innerHTML=icon(remind?'check':'bell')+(remind?'Reminder on':'Remind me before arrival');return}
  render()
@@ -134,6 +345,12 @@ const params=new URLSearchParams(location.search)
 if(params.has('from')&&params.has('to')&&stops[Number(params.get('from'))]&&stops[Number(params.get('to'))]&&Number(params.get('from'))!==Number(params.get('to'))){
  start=Number(params.get('from'));end=Number(params.get('to'))
 }
-restoreRoute(params.get('route')||'101')
+if(!params.has('route'))suggest()
+restoreRoute(params.get('route')||String(trip().id))
+if(prefs.gps&&!params.has('route'))locatePickup()
+if(params.has('tab'))tab(params.get('tab'))
+poll();setInterval(poll,15000)
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
+
 
 })();

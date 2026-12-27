@@ -648,7 +648,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
         <span class="material-symbols-outlined text-base">directions_walk</span>
         Walk to SJT (1.5 min)
       </button>
-      <button onclick="toggleQRModal()" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20 transition active:scale-95">
+      <button onclick="location.href='portal.html?tab=Pass&amp;route='+currentShuttle" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20 transition active:scale-95">
         <span class="material-symbols-outlined text-base">qr_code_scanner</span>
         Board (Show ₹20 Pass)
       </button>
@@ -670,7 +670,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
         <span class="material-symbols-outlined text-xl">alt_route</span>
         <span class="text-[10px] tracking-tight mt-0.5">Routes</span>
       </button>
-      <button onclick="toggleQRModal()" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
+      <button onclick="location.href='portal.html?tab=Pass&amp;route='+currentShuttle" class="flex flex-col items-center justify-center text-slate-400 hover:text-sky-600 font-medium px-2 py-1 transition">
         <span class="material-symbols-outlined text-xl">qr_code_2</span>
         <span class="text-[10px] tracking-tight mt-0.5">Pass</span>
       </button>
@@ -684,7 +684,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
   <!-- QR Pass Modal -->
   <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl relative">
-      <button onclick="toggleQRModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
+      <button onclick="location.href='portal.html?tab=Pass&amp;route='+currentShuttle" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
         <span class="material-symbols-outlined text-sm">close</span>
       </button>
       <div class="w-12 h-12 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto">
@@ -731,7 +731,7 @@ nav.fixed button:active .material-symbols-outlined{animation:fxbounce .35s ease}
         <span class="text-slate-500">Auto-refresh token:</span>
         <span class="text-emerald-600 font-bold font-mono">11s</span>
       </div>
-      <button onclick="toggleQRModal()" class="w-full py-2.5 bg-sky-600 text-white rounded-xl text-xs font-bold hover:bg-sky-700 transition">
+      <button onclick="location.href='portal.html?tab=Pass&amp;route='+currentShuttle" class="w-full py-2.5 bg-sky-600 text-white rounded-xl text-xs font-bold hover:bg-sky-700 transition">
         Done
       </button>
     </div>

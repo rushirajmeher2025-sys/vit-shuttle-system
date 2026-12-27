@@ -10,8 +10,8 @@ const supabaseKey = process.env.SUPABASE_ANON_KEY || 'YOUR_SUPABASE_ANON_KEY';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Security constants
-const ADMIN_API_KEY = process.env.ADMIN_KEY || 'admin2026';
-const DRIVER_AUTH_PIN = process.env.DRIVER_PIN || '1010';
+const ADMIN_API_KEY = process.env.ADMIN_KEY;
+
 const CAMPUS_GEOFENCE = {
     minLat: 12.9400,
     maxLat: 13.0100,
@@ -50,18 +50,14 @@ function checkAdminAuth(req) {
     const headerKey = req.headers['x-admin-key'];
     const authHeader = req.headers['authorization'];
     const bearerKey = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-    let queryKey = null;
-    try {
-        const parsed = new URL(req.url, 'http://localhost');
-        queryKey = parsed.searchParams.get('adminKey');
-    } catch (_) {}
-
-    const providedKey = headerKey || bearerKey || queryKey;
-    return providedKey === ADMIN_API_KEY;
+    return !!ADMIN_API_KEY && (headerKey || bearerKey) === ADMIN_API_KEY;
 }
 
 // State for 5-minute batch logging
 let activeShuttlePositions = {};
+const {createApi,buses}=require('./wayline');
+const api=createApi({supabase,positions:activeShuttlePositions});
+setInterval(()=>{for(const [key,s] of Object.entries(activeShuttlePositions))if(Date.now()-Date.parse(s.lastUpdated)>90000)delete activeShuttlePositions[key]},15000).unref();
 let recentCrowdingReports = [];
 let recentIncidents = [];
 let cachedStops = [];
@@ -133,6 +129,11 @@ const server = http.createServer(async (req, res) => {
         return;
     }
 
+    if(parsedUrl.startsWith('/api/wayline/'))return api.handle(req,res,parsedUrl.split('/').pop());
+    if(parsedUrl==='/sw.js'){
+      res.setHeader('Content-Type','application/javascript');
+      return res.end(fs.readFileSync(path.join(__dirname,'public','sw.js')));
+    }
     // Serve Web Frontend
     if (req.method === 'GET' && (parsedUrl === '/' || parsedUrl === '' || parsedUrl === '/index.html' || parsedUrl === '/map' || parsedUrl === '/map.html' || parsedUrl === '/portal' || parsedUrl === '/portal.html')) {
         let fileName = 'index.html';
@@ -358,35 +359,9 @@ wss.on('connection', (ws, req) => {
         url = new URL('http://localhost/?role=passenger');
     }
 
-    const requestedRole = url.searchParams.get('role') || 'passenger';
-    const providedPin = url.searchParams.get('pin');
+
     const clientShuttleId = url.searchParams.get('shuttleId');
-
-    // Role authentication verification
-    let verifiedRole = 'passenger';
-    if (requestedRole === 'driver') {
-        if (providedPin === DRIVER_AUTH_PIN || url.searchParams.get('token') === 'verified_driver') {
-            verifiedRole = 'driver';
-        } else {
-            console.warn(`[Security] Driver connection rejected for invalid PIN from ${req.socket.remoteAddress}`);
-            verifiedRole = 'passenger'; // Downgrade to passenger
-            ws.send(JSON.stringify({
-                type: 'AUTH_WARNING',
-                code: 'INVALID_DRIVER_PIN',
-                message: 'Driver PIN missing or invalid. Connected in Passenger read-only mode.'
-            }));
-        }
-    } else if (requestedRole === 'admin') {
-        if (url.searchParams.get('adminKey') === ADMIN_API_KEY) {
-            verifiedRole = 'admin';
-        } else {
-            verifiedRole = 'passenger';
-        }
-    } else if (requestedRole === 'faculty') {
-        verifiedRole = 'faculty';
-    }
-
-    ws.role = verifiedRole;
+    ws.role='passenger';
     ws.shuttleId = clientShuttleId;
     ws.msgCount = 0;
     ws.windowStart = Date.now();
@@ -417,7 +392,7 @@ wss.on('connection', (ws, req) => {
         }));
     }
 
-    ws.on('message', (message) => {
+    ws.on('message', async (message) => {
         try {
             // Rate Limiting: max 40 messages per 10 seconds per connection
             const now = Date.now();
@@ -438,6 +413,17 @@ wss.on('connection', (ws, req) => {
             const data = JSON.parse(message);
             if (!data || typeof data !== 'object') return;
 
+            if(data.type==='AUTH_DRIVER'){
+                if(!buses.includes(clientShuttleId)||ws.pending)return ws.close(1008);
+                ws.pending=true;
+                const actor=await api.user(data.accessToken);
+                if(actor?.app_metadata?.role!=='driver')return ws.close(1008);
+                ws.role='driver';
+                ws.send(JSON.stringify({type:'DRIVER_READY'}));
+                const limit=setTimeout(()=>ws.close(1008),3600000);
+                ws.once('close',()=>clearTimeout(limit));
+                return;
+            }
             // 1. LOCATION UPDATE (Restricted to verified drivers and admins)
             if (data.type === 'LOCATION_UPDATE' || data.type === 'SHUTTLE_MOVED') {
                 if (ws.role !== 'driver' && ws.role !== 'admin') {
@@ -464,6 +450,7 @@ wss.on('connection', (ws, req) => {
                 const speed = isValidSpeed(rawSpeed) ? rawSpeed : 18;
 
                 const shuttleId = sanitizeString(data.shuttleId || 'vit_general_bus_101', 50);
+                if(shuttleId!==ws.shuttleId)return;
                 const shuttleType = data.shuttleType || (shuttleId.includes('faculty') ? 'faculty' : 'general');
                 const fare = data.fare !== undefined ? Math.max(0, Number(data.fare)) : (shuttleType === 'faculty' ? 0 : 20);
                 const name = sanitizeString(data.name || (shuttleType === 'faculty' ? 'Faculty Exclusive Shuttle' : 'General Campus Bus'), 60);
@@ -478,7 +465,8 @@ wss.on('connection', (ws, req) => {
                     lng: data.lng,
                     speed: speed,
                     heading: typeof data.heading === 'number' ? (data.heading % 360) : 0,
-                    capacity: typeof data.capacity === 'number' ? data.capacity : (shuttleType === 'faculty' ? 20 : 40),
+                    occupied:Number.isInteger(data.occupied)&&data.occupied>=0&&data.occupied<=(shuttleType==='faculty'?20:40)?data.occupied:null,
+                    capacity: (shuttleType === 'faculty' ? 20 : 40),
                     lastUpdated: new Date().toISOString()
                 };
 
@@ -622,7 +610,7 @@ wss.on('connection', (ws, req) => {
     });
 });
 
-server.listen(8080, async () => {
-    console.log('Transit Server running on port 8080 (HTTP + WS) with Phase 11 Security & Validation');
+server.listen(Number(process.env.PORT)||8080, async () => {
+    console.log('Transit server listening on port',server.address().port);
     await fetchStops();
 });
