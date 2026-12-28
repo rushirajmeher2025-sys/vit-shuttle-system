@@ -1,5 +1,5 @@
-const cacheName='wayline-shell-v4';
-const shell=['./','index.html','portal.html','map.html','wayline-ui/jsQR.js','wayline-ui/theme.css','wayline-ui/shared.js','wayline-ui/planner.js','wayline-ui/type.woff2','wayline-ui/tamil.woff2','wayline-ui/devanagari.woff2','shuttle-ui/leaflet.js','shuttle-ui/leaflet.css','shuttle-ui/shuttle.css','shuttle-ui/outlined.css','shuttle-ui/material-symbols-outlined.woff2'];
+const cacheName='wayline-shell-v6';
+const shell=['./','index.html','portal.html','map.html','wayline-ui/auth-config.js','wayline-ui/auth-sdk.js','wayline-ui/jsQR.js','wayline-ui/theme.css','wayline-ui/shared.js','wayline-ui/planner.js','wayline-ui/type.woff2','wayline-ui/tamil.woff2','wayline-ui/devanagari.woff2','shuttle-ui/leaflet.js','shuttle-ui/leaflet.css','shuttle-ui/shuttle.css','shuttle-ui/outlined.css','shuttle-ui/material-symbols-outlined.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{

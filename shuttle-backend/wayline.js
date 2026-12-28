@@ -15,21 +15,29 @@ function browserKey(){
  try{if(JSON.parse(Buffer.from(k.split('.')[1],'base64url')).role==='anon')return k}catch{}
  return ''
 }
+function campusRole(user){
+ if(!user?.id||!user.email_confirmed_at||!user.email)return null
+ const trusted=user.app_metadata?.role
+ if(['driver','admin'].includes(trusted))return trusted
+ const match=/^[^@\s]+@(vitstudent|vit)\.ac\.in$/i.exec(user.email)
+ return match?(match[1].toLowerCase()==='vit'?'faculty':'student'):null
+}
 function createApi({supabase,positions,provider=razorpay,dir=process.env.TICKET_DIR}){
  const reminders=alerts();
- const enabled=!!(dir&&(provider!==razorpay||process.env.RAZORPAY_KEY_ID&&process.env.RAZORPAY_KEY_SECRET));
+ const enabled=!!dir&&provider!==razorpay;
  if(enabled)fs.mkdirSync(dir,{recursive:true,mode:0o700});
  async function user(token){
   if(!token)return null;
   const {data,error}=await supabase.auth.getUser(token);
-  return error?null:data.user;
+  return error||!campusRole(data.user)?null:data.user;
  }
  async function route(action,body,account){
  const fail=(error,status=400)=>({status,error});
- const role=account?.app_metadata?.role;
+ const role=campusRole(account);
  if(action==='config')return {url:process.env.SUPABASE_URL,key:browserKey(),webKey,mobile};
  if(action==='fleet')return {payments:enabled,vehicles:Object.values(positions).filter(s=>Date.now()-Date.parse(s.lastUpdated)<90000)};
  if(!account)return fail('Sign in required',401);
+ if(!role)return fail('Verified campus account required',403);
  if(action==='me')return {id:account.id,role:role||'rider'};
  if(action==='alert')return reminders.set(account.id,body);
  if(!enabled)return fail('Payments are not configured',503);
@@ -75,4 +83,4 @@ function createApi({supabase,positions,provider=razorpay,dir=process.env.TICKET_
  }
  return {route,handle,user,reminders};
 }
-module.exports={createApi,buses};
+module.exports={createApi,buses,campusRole};

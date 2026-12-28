@@ -8,6 +8,7 @@ const path = require('path');
 const supabaseUrl = process.env.SUPABASE_URL || 'https://YOUR_SUPABASE_URL.supabase.co';
 const supabaseKey = process.env.SUPABASE_ANON_KEY || 'YOUR_SUPABASE_ANON_KEY';
 const supabase = createClient(supabaseUrl, supabaseKey);
+const writer=process.env.SUPABASE_SECRET_KEY?createClient(supabaseUrl,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false}}):null;
 
 // Security constants
 const ADMIN_API_KEY = process.env.ADMIN_KEY;
@@ -339,13 +340,13 @@ setInterval(async () => {
         }));
         
         if (shuttleLogs.length > 0) {
-            await supabase.from('shuttle_logs').insert(shuttleLogs);
+            if(writer) await writer.from('shuttle_logs').insert(shuttleLogs);
         }
 
         if (recentCrowdingReports.length > 0) {
             const reportsToInsert = [...recentCrowdingReports];
             recentCrowdingReports = [];
-            await supabase.from('crowding_reports').insert(reportsToInsert);
+            if(writer) await writer.from('crowding_reports').insert(reportsToInsert);
         }
     } catch (err) {
         console.error('[Batch Log] Error writing to Supabase:', err.message);

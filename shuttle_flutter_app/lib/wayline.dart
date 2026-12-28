@@ -179,11 +179,36 @@ class _PlannerState extends State<Planner> {
                               child: Text(
                                   tr('Preview only. Not valid for boarding.'),
                                   textAlign: TextAlign.center)),
-                        if (payments) Checkout(trip.bus),
+                        if (store != null &&
+                            verifiedRole(supabase.auth.currentUser) != null)
+                          TextButton(
+                              onPressed: () => message(
+                                  'Simulation complete · No charge or boarding pass'),
+                              child: const Text('Simulate ₹20 payment')),
                         FilledButton(
                             onPressed: () => Navigator.pop(ctx),
                             child: Text(tr('Done')))
                       ] else ...[
+                        if (store != null &&
+                            verifiedRole(supabase.auth.currentUser) != null)
+                          ListTile(
+                              title: Text(supabase.auth.currentUser!.email!,
+                                  overflow: TextOverflow.ellipsis),
+                              trailing: TextButton(
+                                  onPressed: () async {
+                                    Navigator.pop(ctx);
+                                    try {
+                                      await supabase.auth
+                                          .signOut(scope: SignOutScope.local);
+                                      if (mounted) message(tr('Sign out'));
+                                    } catch (_) {
+                                      if (mounted) {
+                                        message(
+                                            'Check your connection and try again.');
+                                      }
+                                    }
+                                  },
+                                  child: Text(tr('Sign out')))),
                         preferences(ctx),
                         for (final role in UserRole.values)
                           ListTile(

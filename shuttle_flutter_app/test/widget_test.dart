@@ -3,6 +3,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shuttle_flutter_app/main.dart';
 
 void main() {
+  test('Google student account restrictions', () {
+    expect(
+        isStudentGoogle('s@vitstudent.ac.in', 'yes', null, ['google']), isTrue);
+    for (final email in [
+      'a@gmail.com',
+      'a@vit.ac.in',
+      'a@vitstudent.ac.in.example'
+    ]) {
+      expect(isStudentGoogle(email, 'yes', null, ['google']), isFalse);
+    }
+    expect(
+        isStudentGoogle('s@vitstudent.ac.in', 'yes', null, ['email']), isFalse);
+    expect(
+        isStudentGoogle('s@vitstudent.ac.in', null, null, ['google']), isFalse);
+  });
+
+  test('campus email and role checks', () {
+    expect(campusRole('s@vitstudent.ac.in', 'yes', null), UserRole.student);
+    expect(campusRole('f@VIT.AC.IN', 'yes', null), UserRole.faculty);
+    expect(campusRole('s@vitstudent.ac.in.fake', 'yes', null), isNull);
+    expect(campusRole('s@vitstudent.ac.in', null, null), isNull);
+    expect(campusRole('staff@example.org', 'yes', 'driver'), UserRole.driver);
+  });
+
   test('all stop pairs have a connected path', () {
     for (int i = 0; i < places.length; i++) {
       for (int j = 0; j < places.length; j++) {
@@ -19,6 +43,7 @@ void main() {
       await t.binding
           .setSurfaceSize(Size(width.toDouble(), width == 320 ? 640 : 820));
       addTearDown(() => t.binding.setSurfaceSize(null));
+      final beforeRender = DateTime.now();
       await t.pumpWidget(const MyApp());
       await t.pumpAndSettle();
       Future<void> tap(String label) async {
@@ -29,10 +54,14 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      final arrival = DateTime.now().add(const Duration(minutes: 12));
-      expect(
-          find.text(
-              '${arrival.hour}:${arrival.minute.toString().padLeft(2, "0")}'),
+      // Rendering may cross a minute boundary.
+      String expected(DateTime now) {
+        final arrival = now.add(const Duration(minutes: 12));
+        return '${arrival.hour}:${arrival.minute.toString().padLeft(2, "0")}';
+      }
+
+      final times = {expected(beforeRender), expected(DateTime.now())};
+      expect(find.byWidgetPredicate((w) => w is Text && times.contains(w.data)),
           findsOneWidget);
       for (final action in ['Zoom in', 'Zoom out', 'Reset map']) {
         await t.tap(find.byTooltip(action));
@@ -73,6 +102,8 @@ void main() {
     testWidgets('auth $role', (t) async {
       await t.pumpWidget(MaterialApp(home: AuthScreen(role: role)));
       await t.pumpAndSettle();
+      expect(find.text('Continue with Google'),
+          role == UserRole.student ? findsOneWidget : findsNothing);
       if (role != UserRole.driver) {
         await t.tap(find.text('Register'));
       } else {

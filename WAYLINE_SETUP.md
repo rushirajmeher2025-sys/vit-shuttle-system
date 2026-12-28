@@ -12,7 +12,7 @@ Set server environment variables SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_PU
 
 For Flutter, run flutter pub get and build with --dart-define=WAYLINE_URL=https://your-host --dart-define=SUPABASE_URL=https://your-project.supabase.co --dart-define=SUPABASE_ANON_KEY=your-public-key. Omit trailing slashes. Keep all private keys server-side.
 
-UPI requires RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and TICKET_DIR on the server. Use a private persistent directory outside the web root and a single backend instance. Never commit order files. Confirm your merchant account supports UPI payment links before rollout. The prototype charges INR 20 for buses 101 and 102. Check payment in Pass after returning from checkout. Staff validate the code from the QR using the camera, a reader or manual entry. Tickets expire 30 minutes after payment. Plan reconciliation and refunds before enabling paid rides.
+Checkout is simulation-only. Refer to AUTH_SETUP.md for authentication and database setup.
 
 ## Acceptance checks
 

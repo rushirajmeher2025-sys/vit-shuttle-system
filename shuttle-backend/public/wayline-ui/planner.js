@@ -76,18 +76,121 @@ function profile(){
  (account==='admin'?entry('admin','Admin console'):'')+
  (driver?entry('stopShift','End shift'):'')+
  entry('clear','Clear saved preferences and trips','rotate-ccw')+'<small>'+t('Keep Wayline open for reminders')+'</small>')
+ if(uid){const who=document.createElement('p');who.className='muted gap';who.textContent=identity+' · '+account;$('#language').parentElement.before(who)}
  $('#language').onchange=e=>{prefs.lang=+e.target.value;persist();render();profile()}
 }
 function pass(){
- const order=uid&&prefs.orders?.[uid]
- popup(t('Pass'),'<div class="stamp">'+icon('ticket')+'<strong>Bus '+(order?.bus||trip().id)+'</strong>'+(order?'Single ride':stops[start][0]+' → '+stops[end][0])+'</div>'+
- (!token?entry('login','Sign in'):'')+
- (order&&token&&/^https:\/\/[a-zA-Z0-9./_-]+$/.test(order.url)?'<a class="item" href="'+order.url+'" target="_blank" rel="noopener">Open UPI payment</a>'+btn('verify','Check payment / show QR','primary')+entry('discard','Remove order from device'):
- !ready||!token||vip?'<p>Preview only · No boarding authorization</p>':btn('buy','Pay ₹20 via UPI','primary'))+
+ popup(t('Pass'),'<div class="stamp">'+icon('ticket')+'<strong>Bus '+trip().id+'</strong>'+stops[start][0]+' → '+stops[end][0]+'</div><p>Preview only · No boarding authorization</p>'+
+ (!token?entry('login','Sign in'):vip?'':btn('simulate','Simulate ₹20 payment','primary'))+
  ((account==='driver'||account==='admin')?entry('scan','Validate boarding code'):''))
 }
-function login(){
- popup(t('Sign in'),'<input class="search" type="email" autocomplete="username" placeholder="VIT email"><input class="search" type="password" autocomplete="current-password" placeholder="Password">'+btn('signin',t('Sign in'),'primary')+'<p class="muted">Use your existing campus shuttle account.</p>')
+let client,identity='',authInit,authVersion=0
+const campus=email=>/^[^@\s]+@(vitstudent|vit)\.ac\.in$/i.exec(email)
+function clearAccount(){
+ authVersion++;token=account=uid=identity='';stopShift()
+}
+function identify(user,session){
+ const role=user?.app_metadata?.role
+ const domain=campus(user?.email||'')
+ const kind=['driver','admin'].includes(role)?role:domain?(domain[1].toLowerCase()==='vit'?'faculty':'student'):null
+ if(!session||!user?.email_confirmed_at||!kind)throw Error('Use a verified VIT account.')
+ uid=user.id;identity=user.email;account=kind;token=session.access_token
+}
+async function startStudentGoogle(){
+ if(!['https:','http:'].includes(location.protocol)||(location.protocol==='http:'&&!['localhost','127.0.0.1'].includes(location.hostname)))throw Error('Open the hosted Wayline app to sign in.')
+ await initAccount()
+ sessionStorage.setItem('waylineGoogle',String(Date.now()))
+ const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{hd:'vitstudent.ac.in',prompt:'select_account'}}})
+ if(error){sessionStorage.removeItem('waylineGoogle');throw error}
+}
+async function finishStudentGoogle(){
+ const url=new URL(location.href)
+ const started=sessionStorage.getItem('waylineGoogle')
+ const code=url.searchParams.get('code')
+ if(!started||!(code||url.searchParams.has('error')||url.hash.includes('error=')))return
+ sessionStorage.removeItem('waylineGoogle')
+ history.replaceState(null,'',url.pathname)
+ try{
+ if(!code||Date.now()-Number(started)>900000)throw Error()
+ const {data,error}=await client.auth.exchangeCodeForSession(code)
+ if(error||!data.session)throw Error()
+ const verified=await client.auth.getUser()
+ const user=verified.data?.user
+ const ok=user?.id===data.session.user.id && user?.email_confirmed_at && /^[^@\s]+@vitstudent\.ac\.in$/i.test(user?.email||'') && user?.identities?.some(i=>i.provider==='google') && !['driver','admin'].includes(user?.app_metadata?.role)
+ if(!ok){
+ await client.auth.signOut({scope:'local'})
+ clearAccount()
+ popup('Student account required','Choose your verified @vitstudent.ac.in Google account.'+btn('google','Choose another account','primary'))
+ return
+ }
+ identify(user,data.session)
+ notify('Signed in with your VIT student account.')
+ }catch{clearAccount();popup('Sign-in incomplete','Try again in the same browser.'+btn('login','Back to sign in','primary'))}
+}
+
+async function initAccount(){
+ if(authInit)return authInit
+ authInit=(async()=>{
+ const cfg=window.WaylinePublic
+ if(!cfg||!window.supabase)throw Error('Account service unavailable. Reload the page.')
+ client=window.supabase.createClient(cfg.url,cfg.key,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'wayline-'+new URL(cfg.url).hostname}})
+ const googleReturn=sessionStorage.getItem('waylineGoogle')&&(new URL(location.href).searchParams.has('code')||/[?#&]error=/.test(location.href))
+ if(googleReturn)await finishStudentGoogle()
+ const {data:{session}}=await client.auth.getSession()
+ if(session&&!googleReturn){
+ const result=await client.auth.getUser()
+ if(!result.error)try{identify(result.data.user,session)}catch{await client.auth.signOut({scope:'local'})}
+ }
+ client.auth.onAuthStateChange((event,s)=>{
+ if(event==='SIGNED_OUT'||(uid&&s?.user?.id!==uid)){
+ clearAccount()
+ if($('dialog').open&&$('#panel [data-do=logout],#panel [data-do=startShift],#redeemBus'))profile()
+ }else if(uid&&s&&event==='TOKEN_REFRESHED')token=s.access_token
+ })
+ if(uid&&$('dialog').open&&$('#language'))profile()
+ })()
+ return authInit
+}
+function login(mode='login',email=''){
+ const register=mode==='register',recover=mode==='recover',reset=mode==='reset'
+ const title=register?'Create account':recover?'Forgot password?':reset?'Reset password':t('Sign in')
+ popup(title,((mode==='login'||register)?btn('google','Continue with Google','item','style="justify-content:center"')+'<small>Students · @vitstudent.ac.in</small>':'')+'<p class="muted gap">'+(reset?'Enter the recovery code from your email.':register?'Use your @vitstudent.ac.in or @vit.ac.in address.':'Use your campus shuttle account.')+'</p>'+
+ '<input class="search" aria-label="Email" type="email" autocomplete="username" placeholder="VIT email" '+(reset?'readonly':'')+'>'+
+ (reset?'<input class="search" id="recoveryCode" inputmode="numeric" autocomplete="one-time-code" placeholder="Email code">':'')+
+ (recover?'':'<input class="search" type="password" aria-label="Password" autocomplete="'+(register||reset?'new-password':'current-password')+'" placeholder="'+(register||reset?'Password · 8+ characters':'Password')+'">')+
+ btn('signin',recover?'Send recovery code':reset?'Update password':title,'primary')+
+ (mode==='login'?entry('register','Create account')+entry('recover','Forgot password?'):entry('login','Back to sign in')))
+ $('#panel').dataset.mode=mode
+ $('input[type=email]').value=email
+}
+async function submitAccount(){
+ const mode=$('#panel').dataset.mode,email=$('input[type=email]').value.trim().toLowerCase(),password=$('input[type=password]')?.value
+ const button=$('[data-do=signin]')
+ if(!$('input[type=email]').checkValidity()||!email)throw Error('Enter a valid email.')
+ if(mode==='register'&&!campus(email))throw Error('Use @vitstudent.ac.in or @vit.ac.in.')
+ if(mode!=='recover'&&!password)throw Error('Enter your password.')
+ if(['reset','register'].includes(mode)&&password.length<8)throw Error('Use at least 8 characters.')
+ button.disabled=true;const label=button.textContent;button.textContent='Please wait…'
+ try{
+ await initAccount()
+ const auth=client.auth
+ if(mode==='recover'){
+ const {error}=await auth.resetPasswordForEmail(email);if(error)throw error
+ return login('reset',email)
+ }
+ if(mode==='reset'){
+ const {error}=await auth.verifyOtp({email,token:$('#recoveryCode').value.trim(),type:'recovery'})
+ if(error)throw error
+ try{const result=await auth.updateUser({password});if(result.error)throw result.error}
+ finally{await auth.signOut({scope:'local'});clearAccount()}
+ login('login',email);$('#panel p').textContent='Password updated. Sign in again.';return
+ }
+ const {data,error}=await (mode==='register'?auth.signUp({email,password}):auth.signInWithPassword({email,password}))
+ if(error)throw error
+ if(!data.session){login('login',email);$('#panel p').textContent='Check your VIT inbox to confirm your email before signing in.';return}
+ try{identify(data.user,data.session)}catch(err){await auth.signOut({scope:'local'});throw err}
+ profile()
+ }finally{button.disabled=false;button.textContent=label}
 }
 function drive(){
  popup('Driver shift','<select class="search" id="vehicleId"><option>101</option><option>102</option><option>201</option></select><label>Passengers aboard<input class="search" id="count" type="number" min="0" max="40" value="0"></label>'+btn('startShift',driver?'Update occupancy':'Start GPS sharing','primary')+entry('scan','Validate boarding code')+(driver?entry('stopShift','End shift'):''))
@@ -179,26 +282,22 @@ async function action(a,i){
  if(a==='clear'&&confirm('Clear saved trips, classes and preferences?')){remind=false;phase=0;prefs={...defaults,saved:[],classes:[],history:[],gps:false,alerts:false,lang:0,orders:prefs.orders};syncPush();persist();profile();render()}
  if(a==='gps'){prefs.gps=!prefs.gps;persist();d.close();if(prefs.gps)locatePickup()}
  if(a==='alerts'){prefs.alerts=!prefs.alerts;persist();if(prefs.alerts&&window.Notification?.permission==='default')await Notification.requestPermission();if(phase===1)syncPush();profile()}
- if(a==='login')login()
- if(a==='signin'){
- const {url,key}=await api('config')
- if(!url?.startsWith('https://')||!key)throw Error('Sign-in is not configured')
- const res=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:$('input[type=email]').value.trim(),password:$('input[type=password]').value})})
- if(!res.ok)throw Error('Sign-in failed')
- token=(await res.json()).access_token;const me=await api('me');account=me.role;uid=me.id;profile()
+ if(['login','register','recover'].includes(a))login(a,$('input[type=email]')?.value)
+ if(a==='google')await startStudentGoogle()
+ if(a==='signin')await submitAccount()
+ if(a==='logout'){
+ revision++;stopShift()
+ await api('alert',{cancel:true}).catch(()=>{})
+ const {error}=await client.auth.signOut({scope:'local'})
+ if(error)throw error
+ clearAccount();profile()
  }
- if(a==='logout'){revision++;await api('alert',{cancel:true}).catch(()=>{});token=account=uid='';stopShift();profile()}
- if(a==='admin'){d.close();document.querySelector('#adminModalSPA,#adminModal')?.classList.remove('hidden')}
- if(a==='drive')drive()
- if(a==='startShift'){share();d.close()}
+ if(a==='simulate'&&token)popup('Simulation complete','No charge or boarding pass was issued.'+btn('close','Done','primary'))
+ if(a==='admin'&&account==='admin'){d.close();document.querySelector('#adminModalSPA,#adminModal')?.classList.remove('hidden')}
+ if(a==='drive'&&account==='driver')drive()
+ if(a==='startShift'&&account==='driver'){share();d.close()}
  if(a==='stopShift'){stopShift();profile()}
- if(a==='buy'){const bus=trip().id;const result=await api('checkout',{bus});prefs.orders={...prefs.orders,[uid]:{...result,bus}};persist();pass()}
- if(a==='discard'&&confirm('Remove this payment link? This cannot refund or cancel a payment.')){delete prefs.orders[uid];persist();pass()}
- if(a==='verify'){
- const info=await api('ticket',{code:prefs.orders[uid].code})
- popup('Bus '+info.bus,'<img style="display:block;margin:auto" alt="Single use boarding QR" src="'+info.qr+'"><p style="overflow-wrap:anywhere">'+prefs.orders[uid].code+'</p><p>Expires '+new Date(info.expires).toLocaleTimeString()+'</p>')
- }
- if(a==='scan'){
+ if(a==='scan'&&['driver','admin'].includes(account)){
  popup('Validate pass','<select id="redeemBus" class="search"><option>101</option><option>102</option></select><input class="search" placeholder="Scan or paste boarding code">'+btn('camera',t('Camera'))+btn('redeem','Validate and use','primary'))
  $('#redeemBus').value=driver?.bus||'101'
  }
@@ -268,7 +367,7 @@ root.addEventListener('click',async e=>{
  catch(err){if($('dialog').open){let p=$('#problem');if(!p){p=document.createElement('p');p.id='problem';p.role='alert';$('#panel').append(p)}p.textContent=err.message}else notify(err.message)}
  finally{pending=false}
 })
-root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=password]'))$('[data-do=signin]')?.click()})
+root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=password],input[type=email]'))$('[data-do=signin]')?.click()})
 let y0
 $('#sheet').addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true})
 $('#sheet').addEventListener('touchend',e=>{
@@ -407,7 +506,7 @@ if(!params.has('route'))suggest()
 restoreRoute(params.get('route')||String(trip().id))
 if(prefs.gps&&!params.has('route'))locatePickup()
 if(params.has('tab'))tab(params.get('tab'))
-poll();setInterval(poll,15000)
+initAccount().catch(()=>{});poll();setInterval(poll,15000)
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
 

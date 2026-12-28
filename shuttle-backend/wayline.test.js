@@ -9,7 +9,7 @@ test('paid tickets are bound to owner, bus and single entry',async()=>{
  }
  const dir=require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'wayline-test-'))
  const {route}=createApi({provider,dir,positions:{}})
- const alice={id:'a'},bob={id:'b'},driver={id:'c',app_metadata:{role:'driver'}}
+ const alice={id:'a',email:'test@vitstudent.ac.in',email_confirmed_at:'2026-01-01'},bob={...alice,id:'b'},driver={...alice,id:'c',app_metadata:{role:'driver'}}
  assert.equal((await route('checkout',{},null)).status,401)
  assert.equal((await route('checkout',{bus:201},alice)).status,400)
  const {code}=await route('checkout',{bus:101},alice)
@@ -48,4 +48,15 @@ test('pickup, arrival, cancellation, expiry and untrusted destinations',async()=
  a.set('u',b);a.set('u',{cancel:true});await a.fix(v)
  a.set('u',b);time+=3600001;await a.fix(v)
  assert.equal(sent.length,2)
+})
+
+test('verified campus accounts only, staff by managed metadata, no real checkout',async()=>{
+ const {route}=createApi({positions:{}})
+ const student={id:'a',email:'a@vitstudent.ac.in',email_confirmed_at:'2026-01-01',user_metadata:{role:'driver'}}
+ assert.equal((await route('me',{},student)).role,'student')
+ assert.equal((await route('me',{},{...student,email:'A@VIT.AC.IN'})).role,'faculty')
+ assert.equal((await route('me',{},{...student,email_confirmed_at:null})).status,403)
+ assert.equal((await route('me',{},{...student,email:'a@vit.ac.in.example'})).status,403)
+ assert.equal((await route('me',{},{...student,app_metadata:{role:'driver'}})).role,'driver')
+ assert.equal((await route('checkout',{bus:101},student)).status,503)
 })

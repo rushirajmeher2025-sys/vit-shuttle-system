@@ -59,6 +59,56 @@ Future<void> main() async {
     night.value = store?.getBool('darkMode') ?? night.value;
   } catch (_) {}
   runApp(const MyApp());
+  supabase.auth.onAuthStateChange.listen((event) {
+    if (event.event == AuthChangeEvent.signedIn ||
+        event.event == AuthChangeEvent.initialSession) {
+      finishStudentGoogle(event.session);
+    }
+  }, onError: (Object error) {
+    if (googlePending) {
+      store?.remove('googleStarted');
+      googleFeedback('Google sign-in did not finish. Try again.');
+    }
+  });
+  await finishStudentGoogle(supabase.auth.currentSession);
+}
+
+final appNav = GlobalKey<NavigatorState>();
+final appMessages = GlobalKey<ScaffoldMessengerState>();
+bool get googlePending => store?.getInt('googleStarted') != null;
+bool isStudentGoogle(String? email, String? confirmed, Object? role,
+        List<String> providers) =>
+    campusRole(email, confirmed, role) == UserRole.student &&
+    providers.contains('google');
+void googleFeedback(String text) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    appMessages.currentState?.showSnackBar(SnackBar(content: Text(text)));
+  });
+  WidgetsBinding.instance.scheduleFrame();
+}
+
+Future<void> finishStudentGoogle(Session? session) async {
+  if (session == null || !googlePending) return;
+  final started = store!.getInt('googleStarted')!;
+  await store!.remove('googleStarted');
+  final user = session.user;
+  if (session.expiresAt == null ||
+      DateTime.now().millisecondsSinceEpoch - started > 900000 ||
+      !isStudentGoogle(
+          user.email,
+          user.emailConfirmedAt,
+          user.appMetadata['role'],
+          user.identities?.map((e) => e.provider).toList() ?? [])) {
+    await supabase.auth.signOut(scope: SignOutScope.local);
+    googleFeedback('Choose your verified @vitstudent.ac.in Google account.');
+    return;
+  }
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    appNav.currentState?.popUntil((route) => route.isFirst);
+    appMessages.currentState?.showSnackBar(const SnackBar(
+        content: Text('Signed in with your VIT student account.')));
+  });
+  WidgetsBinding.instance.scheduleFrame();
 }
 
 final supabase = Supabase.instance.client;
@@ -149,6 +199,8 @@ class MyApp extends StatelessWidget {
     return ValueListenableBuilder<bool>(
         valueListenable: night,
         builder: (context, dark, _) => MaterialApp(
+            navigatorKey: appNav,
+            scaffoldMessengerKey: appMessages,
             title: 'Wayline · VIT Vellore',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
@@ -267,18 +319,26 @@ Widget glassBox({
 // ============================================================================
 // 1. ROLE SELECTION SCREEN
 // ============================================================================
+UserRole? campusRole(String? email, String? confirmed, Object? role) {
+  if (confirmed == null || confirmed.isEmpty || email == null) return null;
+  if (role == 'driver') return UserRole.driver;
+  if (role == 'admin') return null;
+  final match = RegExp(r'^[^@\s]+@(vitstudent|vit)\.ac\.in$')
+      .firstMatch(email.toLowerCase());
+  if (match == null) return null;
+  return match.group(1) == 'vitstudent' ? UserRole.student : UserRole.faculty;
+}
+
+UserRole? verifiedRole(User? user) =>
+    campusRole(user?.email, user?.emailConfirmedAt, user?.appMetadata['role']);
+
 class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
 
   void _selectRole(BuildContext context, UserRole role) {
     final session = supabase.auth.currentSession;
     Widget dest;
-    final email = session?.user.email ?? '';
-    final sameRole = role == UserRole.student
-        ? email.endsWith('@vitstudent.ac.in')
-        : role == UserRole.faculty
-            ? email.endsWith('@vit.ac.in')
-            : session?.user.appMetadata['role'] == 'driver';
+    final sameRole = verifiedRole(session?.user) == role;
     if (session != null && sameRole) {
       if (role == UserRole.driver) {
         dest = const DriverModeScreen();
@@ -335,10 +395,45 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  Future<void> _google() async {
+    setState(() => _isLoading = true);
+    try {
+      if (store == null) throw Exception();
+      await store!
+          .setInt('googleStarted', DateTime.now().millisecondsSinceEpoch);
+      final opened = await supabase.auth.signInWithOAuth(OAuthProvider.google,
+          redirectTo: kIsWeb
+              ? '${Uri.base.origin}/'
+              : 'io.wayline.vit://login-callback/',
+          authScreenLaunchMode: LaunchMode.externalApplication,
+          queryParams: {'hd': 'vitstudent.ac.in', 'prompt': 'select_account'});
+      if (!opened) throw Exception();
+    } catch (_) {
+      await store?.remove('googleStarted');
+      if (mounted) {
+        _snack('Could not open Google sign-in. Try again.', isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   Future<void> _submit() async {
+    await store?.remove('googleStarted');
+    if (!mounted) return;
     final email = _emailCtrl.text.trim().toLowerCase();
     final password = _passwordCtrl.text;
 
+    if (!isDriver && campusRole(email, 'check', null) != widget.role) {
+      _snack('Use your $emailDomain email.', isError: true);
+      return;
+    }
+    if (!_isLogin && password.length < 8) {
+      _snack('Use at least 8 characters.', isError: true);
+      return;
+    }
     if (email.isEmpty || password.isEmpty) {
       _snack('Please fill in all fields', isError: true);
       return;
@@ -372,19 +467,110 @@ class _AuthScreenState extends State<AuthScreen> {
           return;
         }
       }
-      if (isDriver &&
-          supabase.auth.currentUser?.appMetadata['role'] != 'driver') {
-        await supabase.auth.signOut();
-        if (mounted) _snack('A driver account is required.', isError: true);
+      if (verifiedRole(supabase.auth.currentUser) != widget.role) {
+        await supabase.auth.signOut(scope: SignOutScope.local);
+        if (mounted)
+          _snack('Verify your email and choose the correct account type.',
+              isError: true);
       } else if (mounted) {
         _navigateAfterAuth(email);
       }
     } on AuthException catch (e) {
-      _snack(e.message, isError: true);
+      if (mounted) _snack(e.message, isError: true);
     } catch (_) {
-      _snack('Unexpected error. Please try again.', isError: true);
+      if (mounted)
+        _snack('Sign-in service unavailable. Please try again.', isError: true);
     }
     if (mounted) setState(() => _isLoading = false);
+  }
+
+  Future<void> _recover() async {
+    await store?.remove('googleStarted');
+    if (!mounted) return;
+    final email = _emailCtrl.text.trim().toLowerCase();
+    if (!email.contains('@') ||
+        (!isDriver && campusRole(email, 'check', null) != widget.role)) {
+      _snack('Enter your campus email first.', isError: true);
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await supabase.auth.resetPasswordForEmail(email);
+      if (!mounted) return;
+      var code = '', password = '', busy = false, error = '';
+      final changed = await showDialog<bool>(
+          context: context,
+          builder: (c) => StatefulBuilder(
+              builder: (c, update) => PopScope(
+                  canPop: !busy,
+                  child: AlertDialog(
+                      title: const Text('Reset password'),
+                      content: SingleChildScrollView(
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                        const Text(
+                            'Enter the recovery code sent to your email.'),
+                        TextField(
+                            keyboardType: TextInputType.number,
+                            onChanged: (v) => code = v.trim(),
+                            decoration:
+                                const InputDecoration(labelText: 'Email code')),
+                        TextField(
+                            obscureText: true,
+                            onChanged: (v) => password = v,
+                            decoration: const InputDecoration(
+                                labelText: 'New password')),
+                        if (error.isNotEmpty) Text(error)
+                      ])),
+                      actions: [
+                        TextButton(
+                            onPressed: busy ? null : () => Navigator.pop(c),
+                            child: const Text('Cancel')),
+                        FilledButton(
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    if (password.length < 8 || code.isEmpty) {
+                                      update(() => error =
+                                          'Enter the code and at least 8 password characters.');
+                                      return;
+                                    }
+                                    update(() => busy = true);
+                                    try {
+                                      await supabase.auth.verifyOTP(
+                                          email: email,
+                                          token: code,
+                                          type: OtpType.recovery);
+                                      try {
+                                        await supabase.auth.updateUser(
+                                            UserAttributes(password: password));
+                                      } finally {
+                                        await supabase.auth
+                                            .signOut(scope: SignOutScope.local);
+                                      }
+                                      if (c.mounted) Navigator.pop(c, true);
+                                    } catch (_) {
+                                      if (c.mounted)
+                                        update(() {
+                                          busy = false;
+                                          error =
+                                              'Reset failed. Check the code or request a new one.';
+                                        });
+                                    }
+                                  },
+                            child: Text(busy ? 'Updating…' : 'Update password'))
+                      ]))));
+      if (mounted && changed == true) {
+        _passwordCtrl.clear();
+        _snack('Password updated. Sign in again.', isError: false);
+      }
+    } catch (_) {
+      if (mounted)
+        _snack('Unable to send the recovery email. Try again later.',
+            isError: true);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   void _navigateAfterAuth(String email) {
@@ -515,6 +701,14 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     const SizedBox(height: 20),
 
+                    if (isStudent) ...[
+                      SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                              onPressed: _isLoading ? null : _google,
+                              child: const Text('Continue with Google'))),
+                      const SizedBox(height: 12),
+                    ],
                     // ── Email Field
                     _InputLabel(
                         label: isStudent
@@ -557,6 +751,12 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 24),
 
+                    if (_isLogin)
+                      Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                              onPressed: _isLoading ? null : _recover,
+                              child: const Text('Forgot password?'))),
                     // ── Submit Button
                     SizedBox(
                       width: double.infinity,

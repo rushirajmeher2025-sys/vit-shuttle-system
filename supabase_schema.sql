@@ -60,12 +60,8 @@ CREATE POLICY "Allow public read access for stops"
 CREATE POLICY "Allow public read access for routes" 
     ON public.routes FOR SELECT USING (true);
 
--- Allow backend and clients to insert/read logs & crowding
-CREATE POLICY "Allow all access for shuttle_logs" 
-    ON public.shuttle_logs FOR ALL USING (true) WITH CHECK (true);
-
-CREATE POLICY "Allow all access for crowding_reports" 
-    ON public.crowding_reports FOR ALL USING (true) WITH CHECK (true);
+-- Only the server may access historical logs. Apply wayline_auth.sql after setup.
+REVOKE ALL ON public.shuttle_logs, public.crowding_reports FROM anon, authenticated;
 
 -- ==============================================================================
 -- INITIAL VIT VELLORE CAMPUS SEED DATA
