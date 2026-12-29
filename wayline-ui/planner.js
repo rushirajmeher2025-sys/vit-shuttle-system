@@ -26,9 +26,87 @@ const strings={'I boarded':['ஏறிவிட்டேன்','सवार �
 'Plan your trip':['பயணத் திட்டம்','यात्रा की योजना'],'From':['இருந்து','से'],'To':['வரை','तक'],'Walk':['நடை','पैदल'],'Bus':['பேருந்து','बस'],'View journey':['பயணம் பார்க்க','यात्रा देखें'],'Start walking':['நடக்கத் தொடங்கு','पैदल चलें'],'Home':['முகப்பு','होम'],'Trips':['பயணங்கள்','यात्राएँ'],'Pass':['பாஸ்','पास'],'Profile':['சுயவிவரம்','प्रोफ़ाइल'],'Language':['மொழி','भाषा'],'Saved stops':['சேமித்த இடங்கள்','सहेजे गए स्टॉप'],'Recent trips':['சமீபப் பயணங்கள்','हाल की यात्राएँ'],'Class timetable':['வகுப்பு அட்டவணை','समय सारणी'],'Use nearest stop':['அருகிலுள்ள நிறுத்தம்','निकटतम स्टॉप'],'Reminders':['நினைவூட்டல்கள்','रिमाइंडर'],'Fleet map':['பேருந்து வரைபடம்','बस मानचित्र'],'Save destination':['இடத்தை சேமி','गंतव्य सहेजें'],'Sign in':['உள்நுழை','साइन इन'],'Free':['இலவசம்','मुफ़्त'],'Simulate boarding':['ஏறும் மாதிரி','बस में चढ़ें'],'Simulate arrival':['வருகை மாதிரி','गंतव्य पर पहुँचें'],'Plan another trip':['அடுத்த பயணம்','नई यात्रा'],'Remind me before arrival':['வருகை நினைவூட்டல்','आगमन का रिमाइंडर'],'Reminder on':['நினைவூட்டல் செயலில்','रिमाइंडर चालू'],'Leaving from':['புறப்படும் இடம்','प्रस्थान'],'Going to':['சேரும் இடம்','गंतव्य'],'Security':['பாதுகாப்பு','सुरक्षा'],'Add class':['வகுப்பு சேர்','कक्षा जोड़ें'],'Settings':['அமைப்புகள்','सेटिंग्स']}
 const defaults={lang:0,saved:[],history:[],classes:[],gps:false,alerts:false}
 let prefs=defaults,token='',account='',uid='',fleet=[],driver,watch,ready=false,lastAlert='',pending=false
-try{prefs={...defaults,...JSON.parse(localStorage.getItem('wayline.v2')||'{}')}}catch{}
 const t=k=>strings[k]?.[prefs.lang-1]||k
-const persist=()=>{try{localStorage.setItem('wayline.v2',JSON.stringify(prefs))}catch{notify('Storage unavailable')}}
+let profileMeta={}, syncing=false, canSync=false, dirty={}, previous={}
+const cacheKey=()=>uid?'wayline.v2.'+uid:'wayline.v2'
+function packed(){
+ return {language:prefs.lang,pickup:prefs.gps,alerts:prefs.alerts,
+  saved:prefs.saved.map(String),history:prefs.history.map(h=>h.join(':')),
+  classes:prefs.classes.map(([d,time,i])=>[d||7,+time.slice(0,2)*60+Number(time.slice(3)),i].join(':')),
+  simulations:prefs.simulations||[]}
+}
+function unpack(data){
+ if('language' in data)prefs.lang=data.language
+ if('pickup' in data)prefs.gps=data.pickup
+ if('alerts' in data)prefs.alerts=data.alerts
+ if(data.saved)prefs.saved=data.saved.map(Number)
+ if(data.history)prefs.history=data.history.map(h=>{const [a,b,w]=h.split(':');return [+a,+b,w==='true']})
+ if(data.classes)prefs.classes=data.classes.map(c=>{
+   const [d,m,i]=c.split(':').map(Number)
+   return [d%7,[Math.floor(m/60),m%60].map(n=>String(n).padStart(2,'0')).join(':'),i]
+ })
+ if(data.simulations)prefs.simulations=data.simulations
+}
+function readLocal(){
+ prefs={...defaults,saved:[],history:[],classes:[],simulations:[]};dirty={}
+ try{const data=JSON.parse(localStorage.getItem(cacheKey())||'{}');Object.assign(prefs,data);dirty=data.pendingSync||{}}
+ catch{}
+ previous=packed()
+}
+function cachePrefs(){
+ try{localStorage.setItem(cacheKey(),JSON.stringify({...prefs,pendingSync:dirty}))}catch{notify('Storage unavailable')}
+}
+function persist(){
+ const data=packed()
+ if(canSync)for(const key of Object.keys(data))if(JSON.stringify(data[key])!==JSON.stringify(previous[key]))dirty[key]=data[key]
+ previous=data;cachePrefs();syncStudent()
+}
+function switchStudent(user){
+ profileMeta=user?.user_metadata||{}
+ canSync=account==='student'&&!!user?.identities?.some(i=>i.provider==='google')
+ readLocal()
+ phase=0;remind=false;vip=false;walk=false
+ if(!params.has('route')){start=0;end=3;suggest()}
+ render()
+ if(canSync)setTimeout(()=>syncStudent(true),0)
+}
+async function syncStudent(initial=false){
+ if(!canSync||syncing||!uid||!navigator.onLine)return
+ const owner=uid,sent={...dirty}
+ syncing=true
+ try{
+  const {data,error}=await client.rpc('wayline_student_sync',{expected_id:owner,changes:sent})
+  if(error||!data)throw Error()
+  if(owner!==uid)return
+  for(const k of Object.keys(sent))if(dirty[k]===sent[k])delete dirty[k]
+  const before=JSON.stringify(previous)
+  unpack({...data,...dirty});previous=packed();cachePrefs()
+  if(before!==JSON.stringify(previous)){
+   if(initial&&!phase&&!params.has('route'))suggest()
+   render()
+  }
+ }catch{if(owner===uid&&Object.keys(sent).length)notify('Saved locally · Sync will retry')}
+ finally{
+  syncing=false
+  if(owner!==uid||Object.keys(dirty).some(k=>sent[k]!==dirty[k]))setTimeout(()=>syncStudent(),0)
+ }
+}
+readLocal()
+window.addEventListener('online',()=>syncStudent())
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncStudent()})
+setInterval(()=>{if(!document.hidden)syncStudent()},45000)
+function showIdentity(){
+ const who=document.createElement('div');who.className='item'
+ const photo=profileMeta.avatar_url||profileMeta.picture
+ if(typeof photo==='string'&&/^https:\/\/[\w.-]+\.googleusercontent\.com\//i.test(photo)){
+  const img=new Image(36,36);img.alt='';img.referrerPolicy='no-referrer';img.style.borderRadius='50%';img.onerror=()=>img.remove();img.src=photo;who.append(img)
+ }
+ const info=document.createElement('div');info.style.overflowWrap='anywhere'
+ info.textContent=profileMeta.full_name||profileMeta.name||account
+ const email=document.createElement('small');email.style.display='block';email.textContent=identity
+ info.append(email);who.append(info);$('#language').parentElement.before(who)
+}
+
 const distance=(lat,lng,i)=>Math.hypot((geo[i][0]-lat)*111195,(geo[i][1]-lng)*108390)
 const current=()=>fleet.find(v=>v.shuttleId.endsWith(String(trip().id))&&Date.now()-Date.parse(v.lastUpdated)<90000)
 function estimate(){
@@ -63,6 +141,7 @@ const attr=i=>'data-i="'+i+'"'
 function trips(){
  popup(t('Trips'),entry('fleet','Fleet map','locate')+'<a class="item" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin='+geo[start]+'&destination='+geo[end]+'&travelmode=walking">'+t('Walking directions to')+' '+stops[end][0]+'</a>'+entry('save',prefs.saved.includes(end)?t('Unsave')+' '+stops[end][0]:'Save destination','bookmark')+
  '<h3>'+t('Saved stops')+'</h3>'+prefs.saved.map(i=>entry('place',stops[i][0],'map-pin',attr(i))).join('')+
+ (prefs.simulations?.length?'<details><summary>Payment simulations</summary>'+prefs.simulations.map(row=>{const [at,bus]=row.split(':').map(Number);return '<p>Bus '+bus+' · ₹20 simulated · '+new Date(at).toLocaleString()+' · No charge</p>'}).join('')+'</details>':'')+
  '<h3>'+t('Recent trips')+'</h3>'+prefs.history.map(([a,b,w],i)=>entry('repeat',stops[a][0]+' → '+stops[b][0],w?'footprints':'bus',attr(i))).join('')+
  '<h3>'+t('Class timetable')+'</h3>'+prefs.classes.map(([day,time,d],i)=>entry('removeClass',['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day]+' '+time+' · '+stops[d][0],'x',attr(i))).join('')+
  '<select id="day" aria-label="Weekday" class="search">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>'<option value="'+i+'" '+(i===new Date().getDay()?'selected':'')+'>'+n+'</option>').join('')+'</select><input aria-label="Class time" class="search" type="time" value="09:00">'+btn('class',t('Add class')+' · '+stops[end][0],'primary'))
@@ -76,7 +155,7 @@ function profile(){
  (account==='admin'?entry('admin','Admin console'):'')+
  (driver?entry('stopShift','End shift'):'')+
  entry('clear','Clear saved preferences and trips','rotate-ccw')+'<small>'+t('Keep Wayline open for reminders')+'</small>')
- if(uid){const who=document.createElement('p');who.className='muted gap';who.textContent=identity+' · '+account;$('#language').parentElement.before(who)}
+ if(uid)showIdentity()
  $('#language').onchange=e=>{prefs.lang=+e.target.value;persist();render();profile()}
 }
 function pass(){
@@ -87,14 +166,14 @@ function pass(){
 let client,identity='',authInit,authVersion=0
 const campus=email=>/^[^@\s]+@(vitstudent|vit)\.ac\.in$/i.exec(email)
 function clearAccount(){
- authVersion++;token=account=uid=identity='';stopShift()
+ authVersion++;token=account=uid=identity='';stopShift();switchStudent(null)
 }
 function identify(user,session){
  const role=user?.app_metadata?.role
  const domain=campus(user?.email||'')
  const kind=['driver','admin'].includes(role)?role:domain?(domain[1].toLowerCase()==='vit'?'faculty':'student'):null
  if(!session||!user?.email_confirmed_at||!kind)throw Error('Use a verified VIT account.')
- uid=user.id;identity=user.email;account=kind;token=session.access_token
+ uid=user.id;identity=user.email;account=kind;token=session.access_token;switchStudent(user)
 }
 async function startStudentGoogle(){
  if(!['https:','http:'].includes(location.protocol)||(location.protocol==='http:'&&!['localhost','127.0.0.1'].includes(location.hostname)))throw Error('Open the hosted Wayline app to sign in.')
@@ -277,9 +356,9 @@ async function action(a,i){
  const d=$('dialog')
  if(a==='save'){prefs.saved=prefs.saved.includes(end)?prefs.saved.filter(x=>x!==end):[end,...prefs.saved];persist();trips()}
  if(a==='repeat'){if(phase){phase=0;syncPush()}[start,end,walk]=prefs.history[i];vip=false;phase=0;remind=false;d.close();render()}
- if(a==='class'){const time=$('input[type=time]').value;if(!time)return;prefs.classes.push([+$('#day').value,time,end]);persist();trips()}
+ if(a==='class'){const time=$('input[type=time]').value;if(!time)return;if(prefs.classes.length>=200)return notify('Class limit reached');prefs.classes.push([+$('#day').value,time,end]);persist();trips()}
  if(a==='removeClass'){prefs.classes.splice(i,1);persist();trips()}
- if(a==='clear'&&confirm('Clear saved trips, classes and preferences?')){remind=false;phase=0;prefs={...defaults,saved:[],classes:[],history:[],gps:false,alerts:false,lang:0,orders:prefs.orders};syncPush();persist();profile();render()}
+ if(a==='clear'&&confirm('Clear saved trips, classes and preferences?')){remind=false;phase=0;prefs={...defaults,saved:[],classes:[],history:[],gps:false,alerts:false,lang:0,simulations:prefs.simulations,orders:prefs.orders};syncPush();persist();profile();render()}
  if(a==='gps'){prefs.gps=!prefs.gps;persist();d.close();if(prefs.gps)locatePickup()}
  if(a==='alerts'){prefs.alerts=!prefs.alerts;persist();if(prefs.alerts&&window.Notification?.permission==='default')await Notification.requestPermission();if(phase===1)syncPush();profile()}
  if(['login','register','recover'].includes(a))login(a,$('input[type=email]')?.value)
@@ -292,7 +371,10 @@ async function action(a,i){
  if(error)throw error
  clearAccount();profile()
  }
- if(a==='simulate'&&token)popup('Simulation complete','No charge or boarding pass was issued.'+btn('close','Done','primary'))
+ if(a==='simulate'&&token){
+ prefs.simulations=[Date.now()+':'+trip().id,...(prefs.simulations||[])].slice(0,20);persist()
+ popup('Simulation complete','No charge or boarding pass was issued.'+btn('close','Done','primary'))
+ }
  if(a==='admin'&&account==='admin'){d.close();document.querySelector('#adminModalSPA,#adminModal')?.classList.remove('hidden')}
  if(a==='drive'&&account==='driver')drive()
  if(a==='startShift'&&account==='driver'){share();d.close()}

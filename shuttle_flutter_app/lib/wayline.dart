@@ -1,5 +1,15 @@
 part of 'main.dart';
 
+String? studentPhoto(User u) {
+  final url = Uri.tryParse(
+      '${u.userMetadata?['avatar_url'] ?? u.userMetadata?['picture'] ?? ''}');
+  return url != null &&
+          url.scheme == 'https' &&
+          url.host.endsWith('.googleusercontent.com')
+      ? url.toString()
+      : null;
+}
+
 const places = [
   'Men’s Hostels',
   'Main Gate',
@@ -59,6 +69,99 @@ class Planner extends StatefulWidget {
 }
 
 class _PlannerState extends State<Planner> {
+  StreamSubscription<AuthState>? _auth;
+  Timer? _timer;
+  String _owner = '';
+  bool _eligible = false;
+  final _pending = <String, dynamic>{};
+  bool _busy = false;
+  List<String> simulations = [];
+  String keyFor(String k) => _owner.isEmpty ? k : 'wayline.$_owner.$k';
+  void _write(String k, dynamic v) {
+    final key = keyFor(k);
+    if (v is bool) store?.setBool(key, v);
+    if (v is int) store?.setInt(key, v);
+    if (v is List) store?.setStringList(key, List<String>.from(v));
+  }
+
+  void saveField(String k, dynamic v) {
+    _write(k, v);
+    if (!_eligible) return;
+    _pending[k] = v is List ? List<String>.from(v) : v;
+    _cache();
+    syncStudent();
+  }
+
+  void _cache() => store?.setString(keyFor('pending'), jsonEncode(_pending));
+  void startSync() {
+    if (store == null) return;
+    _switch(supabase.auth.currentUser);
+    _auth = supabase.auth.onAuthStateChange.listen((e) {
+      if (mounted) _switch(e.session?.user);
+    }, onError: (Object _) {});
+    _timer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed)
+        syncStudent();
+    });
+  }
+
+  void _switch(User? user) {
+    final id = user?.id ?? '';
+    if (id == _owner) return;
+    _owner = id;
+    _eligible = user != null &&
+        isStudentGoogle(
+            user.email,
+            user.emailConfirmedAt,
+            user.appMetadata['role'],
+            user.identities?.map((i) => i.provider).toList() ?? []);
+    _pending.clear();
+    if (_eligible)
+      _pending.addAll(jsonDecode(store!.getString(keyFor('pending')) ?? '{}')
+          as Map<String, dynamic>);
+
+    setState(() {
+      readLocal();
+      from = 0;
+      to = 3;
+      phase = 0;
+      walk = false;
+      alert = false;
+      live = null;
+    });
+    if (_eligible) Future.microtask(syncStudent);
+  }
+
+  Future<void> syncStudent() async {
+    if (!_eligible || _busy || !mounted) return;
+    final id = _owner;
+    final sent = Map<String, dynamic>.of(_pending);
+    _busy = true;
+    try {
+      final data = await supabase.rpc('wayline_student_sync', params: {
+        'expected_id': id,
+        'changes': sent
+      }).timeout(const Duration(seconds: 12));
+      if (!mounted || id != _owner || data is! Map) return;
+      sent.forEach((k, v) {
+        if (_pending[k] == v) _pending.remove(k);
+      });
+      _cache();
+      data.forEach((k, v) {
+        if (!_pending.containsKey(k)) _write(k, v);
+      });
+      setState(readLocal);
+    } catch (_) {
+      if (mounted && id == _owner && sent.isNotEmpty)
+        message('Saved locally · Sync will retry');
+    } finally {
+      _busy = false;
+      if (mounted &&
+          (id != _owner || _pending.keys.any((k) => sent[k] != _pending[k])))
+        Future.microtask(syncStudent);
+    }
+  }
+
   int from = 0, to = 3, phase = 0;
   bool walk = false, alert = false;
   int lang = 0, notified = 0;
@@ -78,6 +181,7 @@ class _PlannerState extends State<Planner> {
   @override
   void initState() {
     super.initState();
+    startSync();
     loadPrefs();
   }
 
@@ -87,6 +191,8 @@ class _PlannerState extends State<Planner> {
   Trip get trip => Trip(from, to, walk);
   @override
   void dispose() {
+    _timer?.cancel();
+    _auth?.cancel();
     ticker?.cancel();
     zoom.dispose();
     scroll.dispose();
@@ -182,8 +288,16 @@ class _PlannerState extends State<Planner> {
                         if (store != null &&
                             verifiedRole(supabase.auth.currentUser) != null)
                           TextButton(
-                              onPressed: () => message(
-                                  'Simulation complete · No charge or boarding pass'),
+                              onPressed: () {
+                                simulations = [
+                                  '${DateTime.now().millisecondsSinceEpoch}:${trip.bus}',
+                                  ...simulations
+                                ].take(20).toList();
+                                saveField('simulations', simulations);
+                                Navigator.pop(ctx);
+                                message(
+                                    'Simulation complete · No charge or boarding pass');
+                              },
                               child: const Text('Simulate ₹20 payment')),
                         FilledButton(
                             onPressed: () => Navigator.pop(ctx),
@@ -192,8 +306,26 @@ class _PlannerState extends State<Planner> {
                         if (store != null &&
                             verifiedRole(supabase.auth.currentUser) != null)
                           ListTile(
-                              title: Text(supabase.auth.currentUser!.email!,
+                              leading: studentPhoto(supabase.auth.currentUser!) == null
+                                  ? null
+                                  : ClipOval(
+                                      child: Image.network(studentPhoto(supabase.auth.currentUser!)!,
+                                          width: 36,
+                                          height: 36,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, a, b) => const Icon(
+                                              Icons.person_outline))),
+                              title: Text(
+                                  (supabase.auth.currentUser!
+                                              .userMetadata?['full_name'] ??
+                                          supabase.auth.currentUser!
+                                              .userMetadata?['name'] ??
+                                          'VIT account')
+                                      .toString(),
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis),
+                              subtitle: Text(supabase.auth.currentUser!.email!,
+                                  maxLines: 2, overflow: TextOverflow.ellipsis),
                               trailing: TextButton(
                                   onPressed: () async {
                                     Navigator.pop(ctx);

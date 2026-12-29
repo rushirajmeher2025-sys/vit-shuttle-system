@@ -91,15 +91,21 @@ extension _RiderTools on _PlannerState {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void loadPrefs() {
+  void readLocal() {
     final p = store;
     if (p == null) return;
-    lang = p.getInt('language') ?? 0;
-    gps = p.getBool('pickup') ?? false;
-    reminders = p.getBool('alerts') ?? false;
-    saved = p.getStringList('saved') ?? [];
-    history = p.getStringList('history') ?? [];
-    classes = p.getStringList('classes') ?? [];
+    lang = p.getInt(keyFor('language')) ?? 0;
+    gps = p.getBool(keyFor('pickup')) ?? false;
+    reminders = p.getBool(keyFor('alerts')) ?? false;
+    saved = p.getStringList(keyFor('saved')) ?? [];
+    history = p.getStringList(keyFor('history')) ?? [];
+    classes = p.getStringList(keyFor('classes')) ?? [];
+    simulations = p.getStringList(keyFor('simulations')) ?? [];
+  }
+
+  void loadPrefs() {
+    if (store == null) return;
+    readLocal();
     if (history.isNotEmpty) {
       final x = history.first.split(':');
       from = int.parse(x[0]);
@@ -215,7 +221,7 @@ extension _RiderTools on _PlannerState {
     history.remove(key);
     history.insert(0, key);
     history = history.take(8).toList();
-    store?.setStringList('history', history);
+    saveField('history', history);
   }
 
   Future<void> trips() async {
@@ -253,7 +259,7 @@ extension _RiderTools on _PlannerState {
                                   : tr('Save destination')),
                               onTap: () => update(() {
                                     if (!saved.remove('$to')) saved.add('$to');
-                                    store?.setStringList('saved', saved);
+                                    saveField('saved', saved);
                                   })),
                           Text(tr('Saved stops')),
                           for (final s in saved)
@@ -261,6 +267,17 @@ extension _RiderTools on _PlannerState {
                                 title: Text(places[int.parse(s)]),
                                 onTap: () =>
                                     useTrip(ctx, from, int.parse(s), false)),
+                          if (simulations.isNotEmpty)
+                            ExpansionTile(
+                                title: const Text('Payment simulations'),
+                                children: [
+                                  for (final row in simulations)
+                                    ListTile(
+                                        title: Text(
+                                            'Bus ${row.split(":").last} · ₹20 simulated'),
+                                        subtitle: Text(
+                                            '${DateTime.fromMillisecondsSinceEpoch(int.parse(row.split(":").first)).toString().substring(0, 16)} · No charge'))
+                                ]),
                           Text(tr('Recent trips')),
                           for (final h in history)
                             ListTile(
@@ -282,8 +299,7 @@ extension _RiderTools on _PlannerState {
                                     icon: const Icon(Icons.close),
                                     onPressed: () => update(() {
                                           classes.remove(c);
-                                          store?.setStringList(
-                                              'classes', classes);
+                                          saveField('classes', classes);
                                         }))),
                           DropdownButton<int>(
                               value: day,
@@ -303,9 +319,13 @@ extension _RiderTools on _PlannerState {
                                     final value =
                                         '$day:${time.hour * 60 + time.minute}:$to';
                                     if (!classes.contains(value)) {
+                                      if (classes.length >= 200) {
+                                        message("Class limit reached");
+                                        return;
+                                      }
                                       classes.add(value);
                                     }
-                                    store?.setStringList('classes', classes);
+                                    saveField('classes', classes);
                                   });
                                 }
                               },
@@ -356,7 +376,7 @@ extension _RiderTools on _PlannerState {
                         value: i,
                         child: Text(['English', 'தமிழ்', 'हिन्दी'][i]))),
                 onChanged: (v) {
-                  store?.setInt('language', v!);
+                  saveField('language', v!);
                   refresh(() => lang = v!);
                   Navigator.pop(ctx);
                 }),
@@ -365,7 +385,7 @@ extension _RiderTools on _PlannerState {
                 value: gps,
                 onChanged: (v) {
                   update(() => gps = v);
-                  store?.setBool('pickup', v);
+                  saveField('pickup', v);
                   if (v) {
                     Navigator.pop(ctx);
                     locate();
@@ -377,7 +397,7 @@ extension _RiderTools on _PlannerState {
                 value: reminders,
                 onChanged: (v) {
                   update(() => reminders = v);
-                  store?.setBool('alerts', v);
+                  saveField('alerts', v);
                   if (phase == 1) syncReminder();
                 }),
             ListTile(
@@ -388,7 +408,7 @@ extension _RiderTools on _PlannerState {
             TextButton(
                 onPressed: () {
                   for (final key in ['history', 'classes', 'saved']) {
-                    store?.remove(key);
+                    saveField(key, <String>[]);
                   }
                   saved = [];
                   history = [];
