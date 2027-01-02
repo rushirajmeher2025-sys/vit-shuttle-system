@@ -1,13 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),QR=require('qrcode');
 const buses=['vit_general_bus_101','vit_general_bus_102','vit_faculty_shuttle_201'];
 const valid=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
-async function razorpay(id,order){
- const auth=Buffer.from(process.env.RAZORPAY_KEY_ID+':'+process.env.RAZORPAY_KEY_SECRET).toString('base64');
- const response=await fetch('https://api.razorpay.com/v1/payment_links'+(id?'/'+encodeURIComponent(id):''),{
-  headers:{Authorization:'Basic '+auth,'Content-Type':'application/json'},method:id?'GET':'POST',body:order?JSON.stringify(order):undefined,signal:AbortSignal.timeout(12000)});
- if(!response.ok)throw Error('Payment provider unavailable');
- return response.json();
-}
+const {fresh}=require('./routes')
 const {alerts,webKey,mobile}=require('./alerts')
 function browserKey(){
  const k=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||''
@@ -22,9 +16,9 @@ function campusRole(user){
  const match=/^[^@\s]+@(vitstudent|vit)\.ac\.in$/i.exec(user.email)
  return match?(match[1].toLowerCase()==='vit'?'faculty':'student'):null
 }
-function createApi({supabase,positions,provider=razorpay,dir=process.env.TICKET_DIR}){
+function createApi({supabase,positions,disruptions=()=>[],provider=null,dir=process.env.TICKET_DIR}){
  const reminders=alerts();
- const enabled=!!dir&&provider!==razorpay;
+ const enabled=!!dir&&typeof provider==="function"&&process.env.NODE_ENV!=="production";
  if(enabled)fs.mkdirSync(dir,{recursive:true,mode:0o700});
  async function user(token){
   if(!token)return null;
@@ -35,7 +29,7 @@ function createApi({supabase,positions,provider=razorpay,dir=process.env.TICKET_
  const fail=(error,status=400)=>({status,error});
  const role=campusRole(account);
  if(action==='config')return {url:process.env.SUPABASE_URL,key:browserKey(),webKey,mobile};
- if(action==='fleet')return {payments:enabled,vehicles:Object.values(positions).filter(s=>Date.now()-Date.parse(s.lastUpdated)<90000)};
+ if(action==='fleet')return {payments:false,disruptions:disruptions(),vehicles:Object.values(positions).filter(s=>fresh(s))};
  if(!account)return fail('Sign in required',401);
  if(!role)return fail('Verified campus account required',403);
  if(action==='me')return {id:account.id,role:role||'rider'};

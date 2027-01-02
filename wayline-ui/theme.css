@@ -41,6 +41,7 @@ body[data-page] div:has(> #chipAll),body[data-page] div:has(> #spaChipAll){displ
 body[data-page] button:is([id^=spaChip],[id^=chip]){padding:7px 3px;justify-content:center;font-size:13px}
 .dark div:has(>span>#locStatusTextSPA),.dark div:has(>#locStatusTextSPA){background:#25283b!important;color:#e2e4ff!important}
 body[data-page] #journey .line small{isolation:isolate}
+html body[data-page] #ticket,html body[data-page] #tools,html body[data-page] #updates{display:none!important}
 body[data-page] #ticket>span:nth-child(2):before{content:'Demo · ';font-size:12px;color:var(--dim)}
 
 /* Map controls share one opaque surface, including translucent utility variants. */

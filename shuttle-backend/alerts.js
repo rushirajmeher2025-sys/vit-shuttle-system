@@ -1,4 +1,4 @@
-const coords=[[12.97381,79.164065],[12.968634,79.156367],[12.968807,79.15694],[12.971847,79.163585],[12.9705,79.1592],[12.969718,79.158588],[12.9698,79.1578],[12.968256,79.159605],[12.972287,79.16609]]
+const {coords}=require('./routes')
 const {VAPID_PUBLIC_KEY:publicKey,VAPID_PRIVATE_KEY:privateKey,VAPID_SUBJECT:subject,GOOGLE_APPLICATION_CREDENTIALS}=process.env
 const webKey=publicKey&&privateKey&&subject?publicKey:''
 const mobile=!!GOOGLE_APPLICATION_CREDENTIALS
@@ -32,6 +32,7 @@ function alerts(send=deliver,now=Date.now){
  for(const [id,r] of queue){
  if(now()>=r.until){queue.delete(id);continue}
  if(!v.shuttleId.endsWith(String(r.bus))||r.sending||r.retry>now())continue
+ if(!r.arrival && v.prediction && (v.prediction.arrivals[r.stop]==null||v.occupied===v.capacity))continue
  const [lat,lng]=coords[r.stop]
  if(Math.hypot((v.lat-lat)*111195,(v.lng-lng)*108390)>(r.arrival?220:400))continue
  r.sending=true

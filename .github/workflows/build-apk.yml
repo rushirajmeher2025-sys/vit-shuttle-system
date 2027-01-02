@@ -9,11 +9,22 @@ on:
 
 jobs:
   build:
-    name: Build Release APK
+    name: Build Test APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check planner and backend
+        run: |
+          node --check wayline-ui/planner.js
+          cmp wayline-ui/planner.js shuttle-backend/public/wayline-ui/planner.js
+          cd shuttle-backend
+          npm ci
+          node --test routes.test.js wayline.test.js
 
       - name: Set up Java JDK
         uses: actions/setup-java@v4
@@ -32,16 +43,19 @@ jobs:
           cd shuttle_flutter_app
           flutter pub get
 
-      - name: Build Release APK
+      - name: Build Test APK
         run: |
           cd shuttle_flutter_app
-          flutter build apk --release --verbose
+          flutter analyze --no-fatal-infos
+          flutter test
+          flutter build web --release
+          flutter build apk --debug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: vit-shuttle-app-release
+          name: wayline-test-apk
           path: |
             shuttle_flutter_app/build/app/outputs/flutter-apk/*.apk
             build/app/outputs/flutter-apk/*.apk

@@ -37,30 +37,6 @@ const services = [
   [7, 8, 3, 4, 2, 5, 0, 1, 6]
 ];
 
-class Trip {
-  final int from, to;
-  final bool walking;
-  Trip(this.from, this.to, this.walking);
-  int get bus => from == 7 || to == 7 ? 102 : 101;
-  List<int> get stops {
-    final line = services[bus - 101],
-        a = line.indexOf(from),
-        b = line.indexOf(to);
-    return a < b
-        ? line.sublist(a, b + 1)
-        : line.sublist(b, a + 1).reversed.toList();
-  }
-
-  int get ride => stops.length + 1;
-  int get foot => 6 + 2 * (stops.length - 1);
-  int get minutes => walking ? foot : ride + 6;
-  String clock(int m) {
-    final now = DateTime.now();
-    final t = now.hour * 60 + now.minute + m;
-    return '${(t ~/ 60) % 24}:${(t % 60).toString().padLeft(2, '0')}';
-  }
-}
-
 class Planner extends StatefulWidget {
   final ValueChanged<UserRole> onRole;
   const Planner({super.key, required this.onRole});
@@ -68,9 +44,28 @@ class Planner extends StatefulWidget {
   State<Planner> createState() => _PlannerState();
 }
 
-class _PlannerState extends State<Planner> {
+class _PlannerState extends State<Planner> with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && store != null) {
+      syncStudent();
+      poll();
+    }
+  }
   StreamSubscription<AuthState>? _auth;
   Timer? _timer;
+  Map<String, dynamic> baseline = {};
+  bool issuing = false, lostSignal = false, serviceOffline = false;
+  int delay = 0;
+  ShuttleFix? fix;
+  String? get live => signal == null ? null : guidance;
+  void resetSignal() {
+    fix = null;
+    delay = 0;
+    lostSignal = false;
+    notified = 0;
+  }
+
   String _owner = '';
   bool _eligible = false;
   final _pending = <String, dynamic>{};
@@ -99,9 +94,10 @@ class _PlannerState extends State<Planner> {
     _auth = supabase.auth.onAuthStateChange.listen((e) {
       if (mounted) _switch(e.session?.user);
     }, onError: (Object _) {});
-    _timer = Timer.periodic(const Duration(seconds: 45), (_) {
-      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed)
+    _timer = Timer.periodic(const Duration(minutes: 4), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         syncStudent();
+      }
     });
   }
 
@@ -115,10 +111,13 @@ class _PlannerState extends State<Planner> {
             user.emailConfirmedAt,
             user.appMetadata['role'],
             user.identities?.map((i) => i.provider).toList() ?? []);
+    baseline = jsonDecode(store!.getString(keyFor('baseline')) ?? '{}')
+        as Map<String, dynamic>;
     _pending.clear();
-    if (_eligible)
+    if (_eligible) {
       _pending.addAll(jsonDecode(store!.getString(keyFor('pending')) ?? '{}')
           as Map<String, dynamic>);
+    }
 
     setState(() {
       readLocal();
@@ -127,7 +126,7 @@ class _PlannerState extends State<Planner> {
       phase = 0;
       walk = false;
       alert = false;
-      live = null;
+      resetSignal();
     });
     if (_eligible) Future.microtask(syncStudent);
   }
@@ -138,11 +137,16 @@ class _PlannerState extends State<Planner> {
     final sent = Map<String, dynamic>.of(_pending);
     _busy = true;
     try {
-      final data = await supabase.rpc('wayline_student_sync', params: {
+      final data = await supabase.rpc('wayline_merge', params: {
+        'baseline': baseline,
         'expected_id': id,
         'changes': sent
       }).timeout(const Duration(seconds: 12));
       if (!mounted || id != _owner || data is! Map) return;
+      baseline = Map<String, dynamic>.from(data);
+      if (store!.getString(keyFor('baseline')) != jsonEncode(data)) {
+        store!.setString(keyFor('baseline'), jsonEncode(data));
+      }
       sent.forEach((k, v) {
         if (_pending[k] == v) _pending.remove(k);
       });
@@ -152,26 +156,24 @@ class _PlannerState extends State<Planner> {
       });
       setState(readLocal);
     } catch (_) {
-      if (mounted && id == _owner && sent.isNotEmpty)
+      if (mounted && id == _owner && sent.isNotEmpty) {
         message('Saved locally · Sync will retry');
+      }
     } finally {
       _busy = false;
       if (mounted &&
-          (id != _owner || _pending.keys.any((k) => sent[k] != _pending[k])))
+          (id != _owner || _pending.keys.any((k) => sent[k] != _pending[k]))) {
         Future.microtask(syncStudent);
+      }
     }
   }
 
   int from = 0, to = 3, phase = 0;
   bool walk = false, alert = false;
   int lang = 0, notified = 0;
-  bool gps = false,
-      reminders = false,
-      fetching = false,
-      payments = false,
-      folded = false;
+  bool gps = false, reminders = false, fetching = false, folded = false;
   List<String> saved = [], history = [], classes = [];
-  String? live;
+
   int pushRevision = 0;
   Timer? ticker;
   void refresh(VoidCallback fn) {
@@ -181,6 +183,7 @@ class _PlannerState extends State<Planner> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     startSync();
     loadPrefs();
   }
@@ -188,12 +191,13 @@ class _PlannerState extends State<Planner> {
   final zoom = TransformationController();
   final mapKey = GlobalKey();
   final scroll = ScrollController();
-  Trip get trip => Trip(from, to, walk);
+  Trip get trip => Trip(from, to, walk, pickup: signal?.wait, delay: delay);
   @override
   void dispose() {
     _timer?.cancel();
     _auth?.cancel();
     ticker?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     zoom.dispose();
     scroll.dispose();
     super.dispose();
@@ -249,7 +253,7 @@ class _PlannerState extends State<Planner> {
     if (i == null || !mounted) return;
     zoom.value = Matrix4.identity();
     setState(() {
-      live = null;
+      resetSignal();
       notified = 0;
       if (origin) {
         from = i;
@@ -260,6 +264,7 @@ class _PlannerState extends State<Planner> {
   }
 
   void sheet(bool pass) {
+    if (!pass) syncStudent();
     showModalBottomSheet<void>(
         context: context,
         useSafeArea: true,
@@ -279,25 +284,14 @@ class _PlannerState extends State<Planner> {
                             child: Text('Bus ${trip.bus} · INR 20',
                                 style: heading)),
                         Center(child: Text('${places[from]} → ${places[to]}')),
-                        if (!payments)
-                          Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 20),
-                              child: Text(
-                                  tr('Preview only. Not valid for boarding.'),
-                                  textAlign: TextAlign.center)),
-                        if (store != null &&
-                            verifiedRole(supabase.auth.currentUser) != null)
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            child: Text(
+                                tr('Preview only. Not valid for boarding.'),
+                                textAlign: TextAlign.center)),
+                        if (_eligible)
                           TextButton(
-                              onPressed: () {
-                                simulations = [
-                                  '${DateTime.now().millisecondsSinceEpoch}:${trip.bus}',
-                                  ...simulations
-                                ].take(20).toList();
-                                saveField('simulations', simulations);
-                                Navigator.pop(ctx);
-                                message(
-                                    'Simulation complete · No charge or boarding pass');
-                              },
+                              onPressed: () => demo(ctx),
                               child: const Text('Simulate ₹20 payment')),
                         FilledButton(
                             onPressed: () => Navigator.pop(ctx),
@@ -343,28 +337,31 @@ class _PlannerState extends State<Planner> {
                                   child: Text(tr('Sign out')))),
                         preferences(ctx),
                         for (final role in UserRole.values)
-                          ListTile(
-                              leading: Icon(
-                                  [
-                                    Icons.school_outlined,
-                                    Icons.badge_outlined,
-                                    Icons.directions_bus_outlined
-                                  ][role.index],
-                                  color: kBlue),
-                              title: Text(tr([
-                                'Student',
-                                'Faculty',
-                                'Driver'
-                              ][role.index])),
-                              subtitle: Text(role == UserRole.driver
-                                  ? 'Manage your shift'
-                                  : 'Fleet map and directions'),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () {
-                                Navigator.pop(ctx);
-                                plannedBus = trip.bus;
-                                widget.onRole(role);
-                              })
+                          if (store == null ||
+                              supabase.auth.currentUser == null ||
+                              verifiedRole(supabase.auth.currentUser) == role)
+                            ListTile(
+                                leading: Icon(
+                                    [
+                                      Icons.school_outlined,
+                                      Icons.badge_outlined,
+                                      Icons.directions_bus_outlined
+                                    ][role.index],
+                                    color: kBlue),
+                                title: Text(tr([
+                                  'Student',
+                                  'Faculty',
+                                  'Driver'
+                                ][role.index])),
+                                subtitle: Text(role == UserRole.driver
+                                    ? 'Manage your shift'
+                                    : 'Fleet map and directions'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  plannedBus = trip.bus;
+                                  widget.onRole(role);
+                                })
                       ]
                     ]))));
   }
@@ -409,9 +406,12 @@ class _PlannerState extends State<Planner> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800)),
                             Text(
-                                trip.clock(walking ? trip.foot : trip.ride + 6),
+                                !walking && unavailable
+                                    ? 'Check stop'
+                                    : trip.clock(
+                                        walking ? trip.foot : trip.busMinutes),
                                 style:
-                                    TextStyle(fontSize: 12, color: kTextMuted))
+                                    TextStyle(fontSize: 14, color: kTextMuted))
                           ]))
                     ])))));
   }
@@ -444,12 +444,7 @@ class _PlannerState extends State<Planner> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(tr('Plan your trip'), style: heading),
-                Text(
-                    trip.foot < trip.ride + 6
-                        ? '${tr('Walk')} · ${tr("Faster")}'
-                        : trip.foot == trip.ride + 6
-                            ? tr('Same ETA')
-                            : '${tr('Bus')} · ${tr("Faster")}',
+                Text(classHint ?? decision,
                     style: TextStyle(color: kTextMuted, fontSize: 12))
               ]),
           const SizedBox(height: 16),
@@ -468,14 +463,24 @@ class _PlannerState extends State<Planner> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('${trip.minutes} min',
-                    style: heading.copyWith(fontSize: 31)),
+                Semantics(
+                    liveRegion: true,
+                    child: AnimatedSwitcher(
+                        duration: Duration(
+                            milliseconds:
+                                MediaQuery.disableAnimationsOf(context)
+                                    ? 0
+                                    : 180),
+                        child: Text(
+                            !walk && unavailable ? '—' : '~${trip.minutes} min',
+                            key: ValueKey(trip.minutes),
+                            style: heading.copyWith(fontSize: 34)))),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(walk ? tr('Free') : 'INR 20',
+                  Text(walk ? tr('Free') : '₹20 · Demo',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                   if (!walk)
-                    Text(live ?? 'Demo · 8:49 AM',
-                        style: TextStyle(fontSize: 12, color: kTextMuted))
+                    Text(delay > 0 ? 'Delay +$delay min · $guidance' : guidance,
+                        style: TextStyle(fontSize: 14, color: kTextMuted))
                 ])
               ]),
           const SizedBox(height: 18),
@@ -499,10 +504,10 @@ class _PlannerState extends State<Planner> {
           const SizedBox(height: 12),
           if (phase != 3) ...[
             Text(walk
-                ? 'Follow the dotted route.'
+                ? 'Illustrative path · Use walking directions in Trips.'
                 : phase == 1
                     ? live == null
-                        ? 'Walk 2 min to the stop. Demo departure 8:49 AM.'
+                        ? 'Allow 2 min to reach the stop. No confirmed departure.'
                         : 'Walk to the stop · $live'
                     : 'Get off at ${places[to]}, then walk 2 min.'),
             if (phase == 1) ...[
@@ -512,7 +517,8 @@ class _PlannerState extends State<Planner> {
                   spacing: 4,
                   children: [
                     step(Icons.directions_walk, 2),
-                    step(Icons.schedule, 2),
+                    step(Icons.schedule,
+                        math.max(0, (signal?.wait ?? 4) - 2) + delay),
                     step(Icons.directions_bus_outlined, trip.ride),
                     step(Icons.directions_walk, 2)
                   ]),
@@ -530,8 +536,11 @@ class _PlannerState extends State<Planner> {
                 icon: Icon(alert ? Icons.check : Icons.notifications_none),
                 label: Text(tr(alert ? 'Reminder on' : 'Remind me at arrival')))
           ],
-          Text(
-              '${tr("Arrival")} ${trip.clock(trip.minutes)} · ${trip.minutes} min'),
+          Text(phase == 3
+              ? 'Arrived · ${trip.clock(0)}'
+              : !walk && unavailable
+                  ? 'Pickup unconfirmed'
+                  : '${tr("Arrival")} ~${trip.clock(trip.minutes)} · ${trip.minutes} min'),
           const SizedBox(height: 14),
           FilledButton(
               onPressed: () {
@@ -572,14 +581,26 @@ class _PlannerState extends State<Planner> {
                         : phase == 2
                             ? 3600
                             : 480),
-                builder: (_, v, __) =>
-                    CustomPaint(painter: CampusPainter(trip, v, night.value)))),
+                builder: (_, v, __) => signal?.point == null
+                    ? CustomPaint(
+                        painter:
+                            CampusPainter(trip, v, night.value, null, null))
+                    : TweenAnimationBuilder<Offset>(
+                        tween: Tween<Offset>(
+                            begin: signal!.point!, end: signal!.point!),
+                        duration: Duration(
+                            milliseconds:
+                                MediaQuery.disableAnimationsOf(context)
+                                    ? 0
+                                    : 750),
+                        builder: (_, point, child) => CustomPaint(
+                            painter: CampusPainter(trip, v, night.value, point,
+                                signal?.bearing))))),
         const Positioned(
             left: 10,
             top: 10,
             child: Chip(
-                label: Text('VIT Vellore · Demo map',
-                    style: TextStyle(fontSize: 11)),
+                label: Text('VIT · Schematic', style: TextStyle(fontSize: 11)),
                 visualDensity: VisualDensity.compact)),
         Positioned(
             right: 10,
@@ -623,6 +644,28 @@ class _PlannerState extends State<Planner> {
         if (!didPop) change(0);
       },
       child: Scaffold(
+          bottomNavigationBar: phase != 0
+              ? null
+              : NavigationBar(
+                  height: 62,
+                  selectedIndex: 0,
+                  indicatorColor: kBlue.withValues(alpha: .12),
+                  backgroundColor: kSurface,
+                  onDestinationSelected: (i) {
+                    if (i == 0) setState(() => folded = false);
+                    if (i == 1) trips();
+                    if (i == 2) sheet(false);
+                  },
+                  destinations: [
+                      NavigationDestination(
+                          icon: const Icon(Icons.home_outlined),
+                          label: tr('Home')),
+                      NavigationDestination(
+                          icon: const Icon(Icons.history), label: tr('Trips')),
+                      NavigationDestination(
+                          icon: const Icon(Icons.person_outline),
+                          label: tr('Profile'))
+                    ]),
           appBar: AppBar(
               backgroundColor: kSurface,
               titleSpacing: 14,
@@ -653,10 +696,11 @@ class _PlannerState extends State<Planner> {
                       store?.setBool('darkMode', night.value);
                       setState(() {});
                     }),
-                IconButton(
-                    tooltip: 'Campus services',
-                    icon: const Icon(Icons.account_circle_outlined),
-                    onPressed: () => sheet(false))
+                if (phase != 0)
+                  IconButton(
+                      tooltip: 'Campus services',
+                      icon: const Icon(Icons.account_circle_outlined),
+                      onPressed: () => sheet(false))
               ]),
           body: SafeArea(child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 820;
@@ -715,7 +759,9 @@ class CampusPainter extends CustomPainter {
   final Trip trip;
   final double progress;
   final bool dark;
-  CampusPainter(this.trip, this.progress, this.dark);
+  final Offset? point;
+  final double? bearing;
+  CampusPainter(this.trip, this.progress, this.dark, this.point, this.bearing);
   @override
   void paint(Canvas canvas, Size size) {
     final scale = math.min(size.width / 610, size.height / 460);
@@ -796,18 +842,21 @@ class CampusPainter extends CustomPainter {
       canvas.drawCircle(o, 6, p..color = kSurface);
       label(places[i], o + Offset(0, o.dy > 400 ? 32 : -30), kText);
     }
-    final heading = metric.getTangentForOffset(metric.length * progress);
-    final at = metric.getTangentForOffset(metric.length * progress)?.position ??
-        coords[trip.from];
+
+    if (!trip.walking && point == null) return;
+    final at = !trip.walking
+        ? point!
+        : metric.getTangentForOffset(metric.length * progress)?.position ??
+            coords[trip.from];
     canvas.drawRRect(
         RRect.fromRectAndRadius(
             Rect.fromCenter(center: at, width: 76, height: 40),
             const Radius.circular(13)),
         p..color = kText);
-    if (heading != null && !trip.walking) {
+    if (bearing != null && !trip.walking) {
       canvas.save();
       canvas.translate(at.dx, at.dy);
-      canvas.rotate(heading.angle * -1);
+      canvas.rotate(bearing!);
       canvas.drawPath(
           Path()
             ..moveTo(42, 0)
@@ -822,5 +871,9 @@ class CampusPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CampusPainter old) =>
-      old.progress != progress || old.trip != trip || old.dark != dark;
+      old.point != point ||
+      old.bearing != bearing ||
+      old.progress != progress ||
+      old.trip != trip ||
+      old.dark != dark;
 }

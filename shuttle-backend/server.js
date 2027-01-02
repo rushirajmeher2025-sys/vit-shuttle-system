@@ -58,14 +58,27 @@ function checkAdminAuth(req) {
 let activeShuttlePositions = {};
 const {createApi,buses}=require('./wayline');
 const drivers=new Map();
-const api=createApi({supabase,positions:activeShuttlePositions});
-setInterval(()=>{for(const [key,s] of Object.entries(activeShuttlePositions))if(Date.now()-Date.parse(s.lastUpdated)>90000)delete activeShuttlePositions[key]},15000).unref();
+const {fresh,validFix,prediction}=require('./routes');
+const audit=[];
+function logShift(action,bus){
+ audit.unshift({id:require('node:crypto').randomUUID(),time:new Date().toISOString(),action,detail:bus});
+ audit.splice(100);
+}
+function disruptions(){
+ return recentIncidents.filter(r=>Date.now()-Date.parse(r.timestamp)<r.delayMinutes*60000)
+   .map(({shuttleId,delayMinutes,timestamp})=>({shuttleId,delayMinutes,timestamp}));
+}
+const api=createApi({supabase,positions:activeShuttlePositions,disruptions});
+setInterval(()=>{for(const [key,s] of Object.entries(activeShuttlePositions))if(!fresh(s))delete activeShuttlePositions[key]},15000).unref();
 let recentCrowdingReports = [];
 let recentIncidents = [];
 let cachedStops = [];
 
 // Haversine formula to compute distance in km and ETA in minutes
-function calculateETA(shuttleLat, shuttleLng, stopLat, stopLng, speed = 18) {
+function calculateETA(shuttleLat, shuttleLng, stopLat, stopLng, vehicle) {
+    const index = require("./routes").coords.findIndex(([lat,lng]) => Math.hypot(lat-stopLat,lng-stopLng)<0.0003);
+    const etaMinutes = fresh(vehicle) ? vehicle.prediction?.arrivals?.[index] ?? null : null;
+    let speed = vehicle.speed;
     if (!speed || speed <= 0) {
         speed = 18;
     }
@@ -85,7 +98,7 @@ function calculateETA(shuttleLat, shuttleLng, stopLat, stopLng, speed = 18) {
     
     return {
         distanceKm: parseFloat(distanceKm.toFixed(2)),
-        etaMinutes: Math.round(timeMinutes)
+        etaMinutes
     };
 }
 
@@ -207,28 +220,24 @@ const server = http.createServer(async (req, res) => {
         return;
     }
 
-    // Public Endpoint: Analytics Peak Hours
-    if (req.method === 'GET' && parsedUrl === '/api/analytics/peak-hours') {
-        res.setHeader('Content-Type', 'application/json');
-        try {
-            const peakHoursHeatmap = {
-                "08:00": { averageCrowding: "High", shuttleFrequency: 12 },
-                "09:00": { averageCrowding: "Moderate", shuttleFrequency: 10 },
-                "10:00": { averageCrowding: "Low", shuttleFrequency: 5 },
-                "11:00": { averageCrowding: "Low", shuttleFrequency: 4 },
-                "12:00": { averageCrowding: "Moderate", shuttleFrequency: 6 },
-                "13:00": { averageCrowding: "High", shuttleFrequency: 15 },
-                "17:00": { averageCrowding: "High", shuttleFrequency: 14 }
-            };
-            res.writeHead(200);
-            res.end(JSON.stringify({ success: true, data: peakHoursHeatmap }));
-        } catch (e) {
-            res.writeHead(500);
-            res.end(JSON.stringify({ success: false, error: e.message }));
-        }
-        return;
+    if (parsedUrl==='/api/analytics/peak-hours') {
+        res.setHeader('Content-Type','application/json');
+        return res.end(JSON.stringify({success:true,data:{},available:false}));
     }
-
+    if (parsedUrl.startsWith('/api/driver/') || parsedUrl.startsWith('/api/admin/')) {
+        res.setHeader('Cache-Control','no-store');
+        let authorized=checkAdminAuth(req);
+        if(!authorized){
+            const bearer=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+            const actor=await api.user(bearer).catch(()=>null);
+            const role=actor?.app_metadata?.role;
+            authorized=role==='admin'||(role==='driver'&&parsedUrl.startsWith('/api/driver/'));
+        }
+        if(!authorized){
+            res.writeHead(403,{'Content-Type':'application/json'});
+            return res.end(JSON.stringify({success:false,error:'Staff access required'}));
+        }
+    }
     // Driver Incidents (Read-Only)
     if (req.method === 'GET' && parsedUrl === '/api/driver/incidents') {
         res.setHeader('Content-Type', 'application/json');
@@ -244,10 +253,10 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify({
             success: true,
             data: {
-                activeDrivers: 3,
-                activeVehicles: ['vit_general_bus_101', 'vit_general_bus_102', 'vit_faculty_shuttle_201'],
-                totalTripsToday: 24,
-                onTimePerformance: '95.8%',
+                activeDrivers: drivers.size,
+                activeVehicles: Object.keys(activeShuttlePositions),
+                totalTripsToday: null,
+                onTimePerformance: null,
                 openIncidentsCount: recentIncidents.length
             }
         }));
@@ -257,33 +266,23 @@ const server = http.createServer(async (req, res) => {
     // PROTECTED ADMIN ENDPOINT: /api/admin/overview
     if (req.method === 'GET' && parsedUrl === '/api/admin/overview') {
         res.setHeader('Content-Type', 'application/json');
-        if (!checkAdminAuth(req)) {
-            res.writeHead(401);
-            res.end(JSON.stringify({
-                success: false,
-                code: 'UNAUTHORIZED',
-                error: 'Unauthorized: Admin authorization key (x-admin-key) required.'
-            }));
-            return;
-        }
-
         res.writeHead(200);
         res.end(JSON.stringify({
             success: true,
             data: {
-                totalVehicles: 4,
-                activeVehicles: Object.keys(activeShuttlePositions).length || 3,
-                maintenanceVehicles: 1,
+                totalVehicles: buses.length,
+                activeVehicles: Object.values(activeShuttlePositions).filter(v=>fresh(v)).length,
+                maintenanceVehicles: null,
                 totalRoutes: 3,
-                totalStops: (cachedStops && cachedStops.length) || 6,
-                activeDrivers: 3,
-                passengersServedToday: 1428,
-                onTimeReliability: "96.4%",
-                openDisruptions: recentIncidents.length || 1,
+                totalStops: cachedStops?.length || null,
+                activeDrivers: drivers.size,
+                passengersServedToday: null,
+                onTimeReliability: null,
+                openDisruptions: disruptions().length,
                 systemHealth: {
                     wsServer: "ONLINE",
                     supabaseSync: supabaseUrl.includes('YOUR_SUPABASE_URL') ? 'LOCAL_READY' : 'CLOUD_ACTIVE',
-                    gpsStream: "ACTIVE",
+                    gpsStream: Object.values(activeShuttlePositions).some(v=>fresh(v))?'ACTIVE':'NO SIGNAL',
                     authProtection: "ENFORCED"
                 }
             }
@@ -294,24 +293,10 @@ const server = http.createServer(async (req, res) => {
     // PROTECTED ADMIN ENDPOINT: /api/admin/audit-logs
     if (req.method === 'GET' && parsedUrl === '/api/admin/audit-logs') {
         res.setHeader('Content-Type', 'application/json');
-        if (!checkAdminAuth(req)) {
-            res.writeHead(401);
-            res.end(JSON.stringify({
-                success: false,
-                code: 'UNAUTHORIZED',
-                error: 'Unauthorized: Admin authorization key (x-admin-key) required.'
-            }));
-            return;
-        }
-
         res.writeHead(200);
         res.end(JSON.stringify({
             success: true,
-            data: [
-                { id: 'aud-1', time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}), admin: 'Transit Operations Admin', action: 'ROLE_UPDATE', detail: 'Verified Faculty status granted to Dr. C. Raman (@vit.ac.in)' },
-                { id: 'aud-2', time: '11:30 AM', admin: 'Transit Operations Admin', action: 'DISRUPTION_LOGGED', detail: 'Logged 4-min delay notice at Gate 1 Portico Circle' },
-                { id: 'aud-3', time: '10:15 AM', admin: 'Transit Operations Admin', action: 'VEHICLE_ASSIGN', detail: 'Assigned Driver Rajesh Kumar to Bus #101 (MH Express)' }
-            ]
+            data: audit
         }));
         return;
     }
@@ -373,7 +358,7 @@ wss.on('connection', (ws, req) => {
     // Send currently active shuttles to newly connected client immediately
     const activeList = Object.values(activeShuttlePositions).map(s => {
         const stopETAs = cachedStops.map(stop => {
-            const etaData = calculateETA(s.lat, s.lng, stop.lat, stop.lng, s.speed);
+            const etaData = calculateETA(s.lat, s.lng, stop.lat, stop.lng, s);
             return {
                 stopId: stop.id,
                 stopName: stop.name,
@@ -420,11 +405,20 @@ wss.on('connection', (ws, req) => {
                 ws.pending=true;
                 const actor=await api.user(data.accessToken);
                 if(actor?.app_metadata?.role!=='driver')return ws.close(1008);
-                if(ws.readyState!==1||drivers.has(clientShuttleId))return ws.close(1008);
+                if(ws.readyState!==1||drivers.has(clientShuttleId)||[...drivers.values()].some(d=>d.owner===actor.id))return ws.close(1008);
+                const assigned=actor.app_metadata.shuttle_id;
+                if(assigned && assigned!==clientShuttleId)return ws.close(1008);
+                ws.owner=actor.id;
                 drivers.set(clientShuttleId,ws);
+                logShift('START',clientShuttleId);
                 ws.role='driver';
                 ws.send(JSON.stringify({type:'DRIVER_READY'}));
                 const limit=setTimeout(()=>ws.close(1008),3600000);
+                const verify=setInterval(async()=>{
+                    const current=await api.user(data.accessToken).catch(()=>null);
+                    if(current?.id!==ws.owner||current?.app_metadata?.role!=='driver'||(current.app_metadata.shuttle_id&&current.app_metadata.shuttle_id!==clientShuttleId))ws.close(1008);
+                },60000);
+                ws.once('close',()=>clearInterval(verify));
                 ws.once('close',()=>clearTimeout(limit));
                 return;
             }
@@ -450,8 +444,12 @@ wss.on('connection', (ws, req) => {
                 }
 
                 // Speed validation
-                const rawSpeed = data.speed !== undefined ? Number(data.speed) : 18;
-                const speed = isValidSpeed(rawSpeed) ? rawSpeed : 18;
+                const rawSpeed = data.speed;
+                const speed=rawSpeed;
+                const previous=activeShuttlePositions[ws.shuttleId];
+                if(!validFix(data,previous)){
+                    ws.send(JSON.stringify({type:'VALIDATION_ERROR',code:'UNRELIABLE_FIX'}));return;
+                }
 
                 const shuttleId = sanitizeString(data.shuttleId || 'vit_general_bus_101', 50);
                 if(shuttleId!==ws.shuttleId)return;
@@ -467,6 +465,7 @@ wss.on('connection', (ws, req) => {
                     fare: fare,
                     lat: data.lat,
                     lng: data.lng,
+                    capturedAt:data.capturedAt,
                     speed: speed,
                     heading: typeof data.heading === 'number' ? (data.heading % 360) : 0,
                     occupied:Number.isInteger(data.occupied)&&data.occupied>=0&&data.occupied<=(shuttleType==='faculty'?20:40)?data.occupied:null,
@@ -474,10 +473,11 @@ wss.on('connection', (ws, req) => {
                     lastUpdated: new Date().toISOString()
                 };
 
+                activeShuttlePositions[shuttleId].prediction=prediction(activeShuttlePositions[shuttleId],previous);
                 void api.reminders.fix(activeShuttlePositions[shuttleId]);
                 // Calculate ETAs for all stops
                 const stopETAs = cachedStops.map(stop => {
-                    const etaData = calculateETA(data.lat, data.lng, stop.lat, stop.lng, speed);
+                    const etaData = calculateETA(data.lat, data.lng, stop.lat, stop.lng, activeShuttlePositions[shuttleId]);
                     return {
                         stopId: stop.id,
                         stopName: stop.name,
@@ -494,6 +494,7 @@ wss.on('connection', (ws, req) => {
                     fare: fare,
                     lat: data.lat,
                     lng: data.lng,
+                    capturedAt:data.capturedAt,
                     speed: speed,
                     heading: activeShuttlePositions[shuttleId].heading,
                     stopETAs: stopETAs
@@ -549,6 +550,7 @@ wss.on('connection', (ws, req) => {
                     return;
                 }
 
+                if(data.shuttleId!==ws.shuttleId)return;
                 const incident = {
                     id: 'inc-' + Date.now(),
                     shuttleId: sanitizeString(data.shuttleId || 'vit_general_bus_101', 50),
@@ -560,7 +562,7 @@ wss.on('connection', (ws, req) => {
                     timestamp: new Date().toISOString()
                 };
 
-                recentIncidents.unshift(incident);
+                recentIncidents.unshift(incident);logShift('INCIDENT',ws.shuttleId);
                 if (recentIncidents.length > 20) recentIncidents.pop();
 
                 console.log(`[Incident Alert] Verified report: ${incident.title}`);
@@ -612,7 +614,7 @@ wss.on('connection', (ws, req) => {
 
     ws.on('close', () => {
         if(drivers.get(clientShuttleId)===ws){
-            drivers.delete(clientShuttleId);
+            drivers.delete(clientShuttleId);logShift('END',clientShuttleId);
             delete activeShuttlePositions[clientShuttleId];
         }
         console.log(`[WS Disconnect] Client closed connection (role: ${ws.role})`);

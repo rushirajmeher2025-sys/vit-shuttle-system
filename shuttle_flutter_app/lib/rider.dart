@@ -45,7 +45,7 @@ Future<void> validateRide(BuildContext context, int bus) async {
   final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-              title: Text('Validate bus $bus'),
+              title: Text('Check demo · Bus $bus'),
               content: TextField(
                   controller: input,
                   onChanged: (v) => code = v.trim(),
@@ -67,18 +67,22 @@ Future<void> validateRide(BuildContext context, int bus) async {
                     child: const Text('Cancel')),
                 FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Validate and use'))
+                    child: const Text('Test once'))
               ]));
   if (ok != true) return;
-  String result;
+  String resultMessage;
   try {
-    await callService('redeem', {'bus': bus, 'code': code});
-    result = 'Boarding accepted';
+    final result = await supabase
+        .rpc('wayline_demo_pass', params: {'vehicle': bus, 'scan': code});
+    resultMessage = result['matched'] == true
+        ? 'Simulation matched · Not valid for boarding'
+        : 'Invalid, expired or already used demo';
   } catch (e) {
-    result = e.toString();
+    resultMessage = 'Demo verification unavailable';
   }
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(resultMessage)));
   }
 }
 
@@ -120,7 +124,7 @@ extension _RiderTools on _PlannerState {
       if (x.first == now.weekday && m >= 0 && m < soon && x.last != from) {
         soon = m;
         to = x.last;
-        walk = trip.foot < trip.ride + 6;
+        walk = trip.foot < trip.busMinutes;
       }
     }
     if (soon <= 60) {
@@ -175,42 +179,49 @@ extension _RiderTools on _PlannerState {
       final data = await callService('fleet');
       if (!mounted) return;
       final id = trip.bus;
-      final v = (data['vehicles'] as List)
-          .where((e) => e['shuttleId'].toString().endsWith('$id'))
+      final vehicle = (data['vehicles'] as List)
+          .where((v) => v['shuttleId'] == 'vit_general_bus_$id')
           .firstOrNull;
-      String? status;
-      if (v != null) {
-        final lat = (v['lat'] as num).toDouble(),
-            lng = (v['lng'] as num).toDouble();
-        final wait = (metres(lat, lng, from) *
-                1.25 /
-                ((v['speed'] as num) * 1000 / 60).clamp(100, 550))
-            .ceil();
-        final seats =
-            v['occupied'] == null ? null : v['capacity'] - v['occupied'];
-        status =
-            'GPS ~$wait min${seats == null ? "" : seats == 0 ? " · Full" : " · $seats seats"}';
-        if (wait > 4) notified = 0;
-        if (phase < 2 && !walk && reminders && wait <= 2 && notified != id) {
-          notified = id;
-          message('Bus $id · Pickup in about $wait min');
-        }
-        if (phase == 2 && alert && !walk && metres(lat, lng, to) < 220) {
-          alert = false;
-          message('Approaching ${places[to]}');
-        }
-      }
+      final prediction = vehicle == null
+          ? null
+          : ShuttleFix.read(vehicle, trip, DateTime.now());
+      final incident = (data['disruptions'] as List? ?? [])
+          .where((e) => e['shuttleId'] == 'vit_general_bus_$id')
+          .firstOrNull;
       refresh(() {
-        live = status;
-        payments = data['payments'] == true;
+        serviceOffline = false;
+        lostSignal = prediction == null && (fix != null || lostSignal);
+        fix = prediction;
+        delay = (incident?['delayMinutes'] as num?)?.toInt().clamp(0, 60) ?? 0;
       });
-    } catch (_) {
-      if (mounted) {
-        refresh(() {
-          live = null;
-          payments = false;
-        });
+      final wait = prediction?.wait;
+      if (wait == null || wait > 4) notified = 0;
+      if (wait != null &&
+          prediction?.seats != 0 &&
+          phase < 2 &&
+          !walk &&
+          reminders &&
+          wait <= 2 &&
+          notified != id) {
+        notified = id;
+        message('Bus $id · $guidance');
       }
+      if (prediction != null &&
+          phase == 2 &&
+          alert &&
+          !walk &&
+          metres(vehicle['lat'].toDouble(), vehicle['lng'].toDouble(), to) <
+              180) {
+        alert = false;
+        message('Approaching ${places[to]}');
+      }
+    } catch (_) {
+      refresh(() {
+        serviceOffline = true;
+        lostSignal = fix != null || lostSignal;
+        fix = null;
+        delay = 0;
+      });
     } finally {
       fetching = false;
     }
@@ -225,6 +236,10 @@ extension _RiderTools on _PlannerState {
   }
 
   Future<void> trips() async {
+    if (_eligible) {
+      await syncStudent().timeout(const Duration(seconds: 2), onTimeout: () {});
+    }
+    if (!mounted) return;
     int day = DateTime.now().weekday;
     await showModalBottomSheet<void>(
         context: context,
@@ -261,7 +276,14 @@ extension _RiderTools on _PlannerState {
                                     if (!saved.remove('$to')) saved.add('$to');
                                     saveField('saved', saved);
                                   })),
-                          Text(tr('Saved stops')),
+                          if (saved.isEmpty &&
+                              history.isEmpty &&
+                              classes.isEmpty)
+                            const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: Text(
+                                    'Save a stop or add a class to plan your next trip.')),
+                          if (saved.isNotEmpty) Text(tr('Saved stops')),
                           for (final s in saved)
                             ListTile(
                                 title: Text(places[int.parse(s)]),
@@ -278,7 +300,7 @@ extension _RiderTools on _PlannerState {
                                         subtitle: Text(
                                             '${DateTime.fromMillisecondsSinceEpoch(int.parse(row.split(":").first)).toString().substring(0, 16)} · No charge'))
                                 ]),
-                          Text(tr('Recent trips')),
+                          if (history.isNotEmpty) Text(tr('Recent trips')),
                           for (final h in history)
                             ListTile(
                                 title: Text(
@@ -353,20 +375,13 @@ extension _RiderTools on _PlannerState {
       walk = walking;
       phase = 0;
       alert = false;
-      live = null;
+      resetSignal();
     });
     syncReminder();
   }
 
   Widget preferences(BuildContext ctx) => StatefulBuilder(
       builder: (ctx, update) => Column(children: [
-            ListTile(
-                leading: const Icon(Icons.history),
-                title: Text(tr('Trips')),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  trips();
-                }),
             DropdownButton<int>(
                 isExpanded: true,
                 value: lang,
@@ -377,7 +392,7 @@ extension _RiderTools on _PlannerState {
                         child: Text(['English', 'தமிழ்', 'हिन्दी'][i]))),
                 onChanged: (v) {
                   saveField('language', v!);
-                  refresh(() => lang = v!);
+                  refresh(() => lang = v);
                   Navigator.pop(ctx);
                 }),
             SwitchListTile(
@@ -406,7 +421,24 @@ extension _RiderTools on _PlannerState {
                 subtitle: const Text('0416 220 2527'),
                 onTap: () => launchUrl(Uri.parse('tel:+914162202527'))),
             TextButton(
-                onPressed: () {
+                onPressed: () async {
+                  final clear = await showDialog<bool>(
+                      context: ctx,
+                      builder: (d) => AlertDialog(
+                              title: const Text(
+                                  'Clear saved stops, trips and classes?'),
+                              content: Text(_eligible
+                                  ? 'This also clears them on your other synced devices.'
+                                  : 'This clears them on this device.'),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(d, false),
+                                    child: const Text('Cancel')),
+                                TextButton(
+                                    onPressed: () => Navigator.pop(d, true),
+                                    child: const Text('Clear'))
+                              ]));
+                  if (clear != true || !ctx.mounted) return;
                   for (final key in ['history', 'classes', 'saved']) {
                     saveField(key, <String>[]);
                   }
@@ -421,99 +453,6 @@ extension _RiderTools on _PlannerState {
 }
 
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-class Checkout extends StatefulWidget {
-  final int bus;
-  const Checkout(this.bus, {super.key});
-  @override
-  State<Checkout> createState() => _CheckoutState();
-}
-
-class _CheckoutState extends State<Checkout> {
-  bool busy = false;
-  String status = '';
-  Map<String, dynamic>? ticket;
-  String get orderKey => 'order-${supabase.auth.currentUser?.id}';
-  Future<void> run(String action) async {
-    if (busy) return;
-    setState(() {
-      busy = true;
-      status = '';
-      ticket = null;
-    });
-    try {
-      if (supabase.auth.currentUser == null) {
-        throw Exception('Sign in through Campus services first');
-      }
-      if (action == 'buy') {
-        final result = await callService('checkout', {'bus': widget.bus});
-        await store!
-            .setString(orderKey, jsonEncode({...result, 'bus': widget.bus}));
-      }
-      final order = jsonDecode(store!.getString(orderKey)!);
-      if (action == 'verify') {
-        ticket = null;
-        ticket = await callService('ticket', {'code': order['code']});
-      } else {
-        await launchUrl(Uri.parse(order['url']),
-            mode: LaunchMode.externalApplication);
-      }
-    } catch (e) {
-      status = e.toString();
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (apiHost.isEmpty || store == null) return const SizedBox.shrink();
-    final value = store!.getString(orderKey);
-    final order = value == null ? null : jsonDecode(value);
-    return Column(children: [
-      if (busy)
-        const LinearProgressIndicator()
-      else if (order == null)
-        TextButton(
-            onPressed: () => run('buy'),
-            child: const Text('Pay INR 20 via UPI'))
-      else ...[
-        Text('Order · Bus ${order["bus"]}'),
-        TextButton(
-            onPressed: () => run('open'), child: const Text('Open payment')),
-        TextButton(
-            onPressed: () => run('verify'),
-            child: const Text('Check payment / show QR')),
-        if (ticket != null) ...[
-          Image.memory(base64Decode(ticket!['qr'].split(',').last), width: 220),
-          SelectableText(order['code']),
-          Text(
-              'Expires ${DateTime.fromMillisecondsSinceEpoch(ticket!["expires"])}')
-        ],
-        TextButton(
-            onPressed: () async {
-              final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (c) => AlertDialog(
-                          title: const Text('Remove payment link?'),
-                          content: const Text(
-                              'This cannot cancel or refund a payment.'),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(c, true),
-                                child: const Text('Remove'))
-                          ]));
-              if (ok == true) {
-                await store!.remove(orderKey);
-                if (mounted) setState(() => ticket = null);
-              }
-            },
-            child: const Text('Remove order from device'))
-      ],
-      Text(status)
-    ]);
-  }
-}
 
 const words = <String, List<String>>{
   'I boarded': ['ஏறிவிட்டேன்', 'सवार हो गया'],
@@ -557,7 +496,7 @@ const words = <String, List<String>>{
     "பயணக் குறியீட்டைச் சரிபார்",
     "बोर्डिंग कोड जाँचें"
   ],
-  "Validate and use": ["சரிபார்த்துப் பயன்படுத்து", "जाँचकर उपयोग करें"],
+  "Test once": ["சரிபார்த்துப் பயன்படுத்து", "जाँचकर उपयोग करें"],
   "Check payment / show QR": [
     "பணம் சரிபார் / QR காட்டு",
     "भुगतान जाँचें / QR दिखाएँ"

@@ -1,3 +1,4 @@
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -20,6 +21,7 @@ import 'package:mobile_scanner/mobile_scanner.dart' show MobileScanner;
 part 'boarding.dart';
 part 'wayline.dart';
 part 'rider.dart';
+part 'journey.dart';
 
 // Supabase live configuration
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL',
@@ -32,23 +34,30 @@ const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY',
 const String customWsUrl = String.fromEnvironment('WS_URL', defaultValue: '');
 
 String getWsUrl(String params) {
-  if (customWsUrl.isEmpty && apiHost.isNotEmpty) {
-    return '${apiHost.replaceFirst('http', 'ws')}/?$params';
+  final base = customWsUrl.isNotEmpty
+      ? customWsUrl
+      : apiHost.isNotEmpty
+          ? apiHost
+          : kIsWeb
+              ? Uri.base.origin
+              : '';
+  final uri = Uri.tryParse(base);
+  if (uri == null ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      !['https', 'wss', 'http', 'ws'].contains(uri.scheme)) {
+    throw StateError('Configure a fleet endpoint');
   }
-  if (customWsUrl.isNotEmpty) {
-    final separator = customWsUrl.contains('?') ? '&' : '?';
-    return '$customWsUrl$separator$params';
+  final secure = ['https', 'wss'].contains(uri.scheme);
+  if (!secure &&
+      (kReleaseMode ||
+          !['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host))) {
+    throw StateError('Secure fleet endpoint required');
   }
-  if (kIsWeb) {
-    final host = Uri.base.host.isNotEmpty && Uri.base.host != 'localhost'
-        ? Uri.base.host
-        : '10.172.147.61';
-    if (Uri.base.scheme == 'https' || host.contains('vercel.app')) {
-      return 'wss://vit-shuttle-backend.onrender.com?$params';
-    }
-    return 'ws://$host:8080?$params';
-  }
-  return 'ws://10.172.147.61:8080?$params';
+  return uri.replace(scheme: secure ? 'wss' : 'ws', queryParameters: {
+    ...uri.queryParameters,
+    ...Uri.splitQueryString(params)
+  }).toString();
 }
 
 Future<void> main() async {
@@ -469,17 +478,19 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       if (verifiedRole(supabase.auth.currentUser) != widget.role) {
         await supabase.auth.signOut(scope: SignOutScope.local);
-        if (mounted)
+        if (mounted) {
           _snack('Verify your email and choose the correct account type.',
               isError: true);
+        }
       } else if (mounted) {
         _navigateAfterAuth(email);
       }
     } on AuthException catch (e) {
       if (mounted) _snack(e.message, isError: true);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         _snack('Sign-in service unavailable. Please try again.', isError: true);
+      }
     }
     if (mounted) setState(() => _isLoading = false);
   }
@@ -550,12 +561,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                       }
                                       if (c.mounted) Navigator.pop(c, true);
                                     } catch (_) {
-                                      if (c.mounted)
+                                      if (c.mounted) {
                                         update(() {
                                           busy = false;
                                           error =
                                               'Reset failed. Check the code or request a new one.';
                                         });
+                                      }
                                     }
                                   },
                             child: Text(busy ? 'Updating…' : 'Update password'))
@@ -565,9 +577,10 @@ class _AuthScreenState extends State<AuthScreen> {
         _snack('Password updated. Sign in again.', isError: false);
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         _snack('Unable to send the recovery email. Try again later.',
             isError: true);
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -933,6 +946,7 @@ class _PassengerMapScreenState extends State<PassengerMapScreen>
   WebSocketChannel? _channel;
   bool _isConnected = false;
   Timer? _reconnectTimer;
+  int retryCount = 0;
 
   final Map<String, ShuttleData> _activeShuttles = {
     'vit_general_bus_101': ShuttleData(
@@ -1238,7 +1252,12 @@ class _PassengerMapScreenState extends State<PassengerMapScreen>
       _channel = WebSocketChannel.connect(Uri.parse(getWsUrl(roleParam)));
       final active = _channel!;
       active.ready.then((_) {
-        if (mounted && _channel == active) setState(() => _isConnected = true);
+        if (mounted && _channel == active) {
+          setState(() {
+            retryCount = 0;
+            _isConnected = true;
+          });
+        }
       }, onError: (Object _) {});
       _channel!.stream.listen(
         (message) {
@@ -1329,7 +1348,9 @@ class _PassengerMapScreenState extends State<PassengerMapScreen>
 
   void _scheduleReconnect() {
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 3), () {
+    if (!kIsWeb && apiHost.isEmpty && customWsUrl.isEmpty) return;
+    _reconnectTimer = Timer(
+        Duration(seconds: math.min(45, 2 << math.min(5, retryCount++))), () {
       if (mounted) _connectWebSocket();
     });
   }
@@ -2743,7 +2764,8 @@ class _DriverModeScreenState extends State<DriverModeScreen> {
           'speed': speedKmH,
           'heading': pos.heading.isFinite ? pos.heading : 0,
           'occupied': occupied,
-          'timestamp': DateTime.now().toIso8601String(),
+          'capturedAt': pos.timestamp.millisecondsSinceEpoch,
+          'accuracy': pos.accuracy,
         }));
       }, onError: (Object _) {
         if (mounted && _channel == c) stopShift('GPS unavailable');

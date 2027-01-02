@@ -15,7 +15,7 @@ class _ReadPassState extends State<_ReadPass> {
         if (read || !mounted) return;
         for (final b in result.barcodes) {
           final value = b.rawValue ?? '';
-          if (RegExp(r'^[a-f0-9]{32}$').hasMatch(value)) {
+          if (RegExp(r'^DEMO-[a-f0-9-]{36}$').hasMatch(value)) {
             read = true;
             Navigator.pop(context, value);
             return;

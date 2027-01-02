@@ -27,6 +27,31 @@ void main() {
     expect(campusRole('staff@example.org', 'yes', 'driver'), UserRole.driver);
   });
 
+  test('GPS freshness, direction and pickup estimates', () {
+    final now = DateTime.now();
+    final vehicle = {
+      'lastUpdated': now.toIso8601String(),
+      'capacity': 40,
+      'occupied': 40,
+      'prediction': {
+        'from': 0,
+        'to': 5,
+        'fraction': .5,
+        'arrivals': {'0': 3, '3': 6},
+        'direction': 1
+      }
+    };
+    final fix = ShuttleFix.read(vehicle, Trip(0, 3, false), now)!;
+    expect(fix.wait, 3);
+    expect(fix.seats, 0);
+    expect(ShuttleFix.read(vehicle, Trip(3, 0, false), now)!.wait, isNull);
+    expect(
+        ShuttleFix.read(
+            vehicle, Trip(0, 3, false), now.add(const Duration(minutes: 1))),
+        isNull);
+    expect(Trip(0, 3, false, pickup: 3, delay: 2).minutes,
+        Trip(0, 3, false).ride + 7);
+  });
   test('all stop pairs have a connected path', () {
     for (int i = 0; i < places.length; i++) {
       for (int j = 0; j < places.length; j++) {
@@ -34,7 +59,9 @@ void main() {
         final t = Trip(i, j, false);
         expect(t.stops.first, i);
         expect(t.stops.last, j);
-        expect(t.minutes, t.ride + 6);
+        expect(t.minutes, t.busMinutes);
+        expect(t.foot, greaterThan(0));
+        expect(t.ride, greaterThan(0));
       }
     }
   });
@@ -56,7 +83,8 @@ void main() {
 
       // Rendering may cross a minute boundary.
       String expected(DateTime now) {
-        final arrival = now.add(const Duration(minutes: 12));
+        final arrival =
+            now.add(Duration(minutes: Trip(0, 3, false).busMinutes));
         return '${arrival.hour}:${arrival.minute.toString().padLeft(2, "0")}';
       }
 
@@ -82,7 +110,9 @@ void main() {
       await tap('Simulate arrival');
       await tap('Plan another trip');
       for (final label in ['Change theme', 'Pass', 'Campus services']) {
-        await t.tap(find.byTooltip(label));
+        await t.tap(label == 'Campus services'
+            ? find.text('Profile')
+            : find.byTooltip(label));
         await t.pumpAndSettle();
         if (label == 'Change theme') {
           expect(t.widget<Material>(find.byKey(const Key('tripPanel'))).color,
