@@ -2,7 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shuttle_flutter_app/main.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 void main() {
+  testWidgets(
+      'Opening plays once, auto closes, supports skip and reduced motion',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    store = await SharedPreferences.getInstance();
+    addTearDown(() {
+      store = null;
+    });
+    Widget app(bool reduced) => MaterialApp(
+        home: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: const WaylineOpening(child: Text('Planner'))));
+    await tester.pumpWidget(app(false));
+    expect(find.text('Skip intro'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Skip intro'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 510));
+    expect(find.text('Skip intro'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(false));
+    expect(find.text('Skip intro'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await store!.clear();
+    await tester.pumpWidget(app(true));
+    expect(find.text('Skip intro'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await store!.clear();
+    await tester.pumpWidget(app(false));
+    await tester.tap(find.text('Skip intro'));
+    await tester.pump();
+    expect(find.text('Skip intro'), findsNothing);
+  });
+
   test('Google student account restrictions', () {
     expect(
         isStudentGoogle('s@vitstudent.ac.in', 'yes', null, ['google']), isTrue);

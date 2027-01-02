@@ -52,6 +52,7 @@ class _PlannerState extends State<Planner> with WidgetsBindingObserver {
       poll();
     }
   }
+
   StreamSubscription<AuthState>? _auth;
   Timer? _timer;
   Map<String, dynamic> baseline = {};
@@ -335,6 +336,10 @@ class _PlannerState extends State<Planner> with WidgetsBindingObserver {
                                     }
                                   },
                                   child: Text(tr('Sign out')))),
+                        ListTile(
+                            leading: const Icon(Icons.play_circle_outline),
+                            title: const Text('Watch Demo'),
+                            onTap: () => replayOpening(ctx)),
                         preferences(ctx),
                         for (final role in UserRole.values)
                           if (store == null ||
@@ -474,7 +479,10 @@ class _PlannerState extends State<Planner> with WidgetsBindingObserver {
                         child: Text(
                             !walk && unavailable ? '—' : '~${trip.minutes} min',
                             key: ValueKey(trip.minutes),
-                            style: heading.copyWith(fontSize: 34)))),
+                            style: heading.copyWith(
+                                fontFamily: 'Manrope',
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800)))),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(walk ? tr('Free') : '₹20 · Demo',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -816,7 +824,12 @@ class CampusPainter extends CustomPainter {
         canvas.drawPath(metric.extractPath(i, i + 2), p);
       }
     } else {
-      canvas.drawPath(path, p);
+      final fraction = (progress / .14).clamp(0.0, 1.0);
+      if (fraction < 1) {
+        canvas.drawPath(path, p..color = kBlue.withValues(alpha: .2));
+        p.color = kBlue;
+      }
+      canvas.drawPath(metric.extractPath(0, metric.length * fraction), p);
     }
     void label(String text, Offset center, Color color) {
       final tp = TextPainter(

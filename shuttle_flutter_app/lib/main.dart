@@ -22,6 +22,7 @@ part 'boarding.dart';
 part 'wayline.dart';
 part 'rider.dart';
 part 'journey.dart';
+part 'intro.dart';
 
 // Supabase live configuration
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL',
@@ -208,6 +209,7 @@ class MyApp extends StatelessWidget {
     return ValueListenableBuilder<bool>(
         valueListenable: night,
         builder: (context, dark, _) => MaterialApp(
+            builder: (_, child) => WaylineOpening(child: child!),
             navigatorKey: appNav,
             scaffoldMessengerKey: appMessages,
             title: 'Wayline · VIT Vellore',

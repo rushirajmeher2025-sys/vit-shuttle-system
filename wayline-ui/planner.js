@@ -178,7 +178,7 @@ function profile(){
  (account==='driver'?entry('drive','Driver shift','bus'):'')+
  (account==='admin'?entry('admin','Admin console'):'')+
  (driver?entry('stopShift','End shift'):'')+
- entry('clear','Clear saved preferences and trips','rotate-ccw')+'<small>'+t('Keep Wayline open for reminders')+'</small>')
+ entry('replay','Watch Demo','bus')+entry('clear','Clear saved preferences and trips','rotate-ccw')+'<small>'+t('Keep Wayline open for reminders')+'</small>')
  if(uid)showIdentity()
  $('#language').onchange=e=>{prefs.lang=+e.target.value;persist();render();profile()}
 }
@@ -377,6 +377,7 @@ async function syncPush(){
 }
 
 async function action(a,i){
+ if(a==='replay'){$('dialog').close();campusIntro();return}
  if(a==='camera')return scanPass()
  const d=$('dialog')
  if(a==='save'){prefs.saved=prefs.saved.includes(end)?prefs.saved.filter(x=>x!==end):[end,...prefs.saved];persist();trips()}
@@ -668,6 +669,72 @@ restoreRoute(params.get('route')||String(trip().id))
 if(prefs.gps&&!params.has('route'))locatePickup()
 if(params.has('tab'))tab(params.get('tab'))
 initAccount().catch(()=>{});poll();setInterval(poll,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+// A short campus ride, rendered locally without video or network requests.
+function campusIntro(auto=false){
+ const motion=matchMedia('(prefers-reduced-motion: reduce)')
+ if(auto){
+  try{
+   if(localStorage.getItem('wayline.intro.seen'))return
+   localStorage.setItem('wayline.intro.seen','1')
+  }catch{return}
+  if(motion.matches||params.has('tab')||params.has('route')||$('dialog').open)return
+ }
+ if(root.querySelector('#campusIntro'))return
+ const overlay=document.createElement('dialog')
+ overlay.id='campusIntro'
+ overlay.setAttribute('aria-label','Wayline campus ride')
+ overlay.innerHTML=`<style>
+ #campusIntro[open]{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;border:none;border-radius:0;display:grid;place-items:center;background:var(--paper);color:var(--ink);animation:none;transform:none;overflow:auto}
+ #campusIntro section{width:min(94vw,540px);text-align:center;padding:60px 0}
+ #campusIntro canvas{width:100%;display:block}
+ #campusIntro strong{display:block;font-size:clamp(36px,9vw,54px);letter-spacing:-.06em;line-height:1.15}
+ #campusIntro small{display:block;letter-spacing:.2em;font-size:12px;font-weight:800;color:var(--sub);margin-top:10px}
+ #campusIntro button{position:absolute;right:16px;top:max(16px,env(safe-area-inset-top));background:var(--soft);color:var(--ink);padding:0 20px;border:1px solid var(--rule);min-height:46px}
+ </style><section><canvas width="1080" height="540" aria-hidden="true"></canvas><strong>Wayline</strong><small>VIT VELLORE</small></section><button autofocus>Skip intro</button>`
+ root.append(overlay)
+ const c=overlay.querySelector('canvas').getContext('2d'),skip=overlay.querySelector('button')
+ const style=getComputedStyle(overlay),color=name=>style.getPropertyValue('--'+name).trim()
+ const ink=color('ink'),paper=color('paper'),accent=color('accent'),soft=color('rule'),green=color('tree')
+ let frame,timer
+ function close(){overlay.close();cleanup()}
+ function cleanup(){cancelAnimationFrame(frame);clearTimeout(timer);motion.removeEventListener('change',close);overlay.remove()}
+ overlay.onclose=cleanup;skip.onclick=close
+ overlay.showModal()
+ motion.addEventListener('change',close)
+ c.scale(3,3)
+ function box(x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+ function dot(x,y,r,col){box(x-r,y-r,r*2,r*2,r,col)}
+ function scene(t){
+  const q=Math.min(1,t/.82),x=44+272*q*q*(3-2*q)
+  c.clearRect(0,0,360,180)
+  dot(245,78-36*q,24,accent)
+  for(const [left,width,h] of [[33,66,44],[92,58,64],[145,70,83],[210,64,57],[266,60,41]]){
+   box(left,122-h,width,h,3,soft)
+   for(let i=left+9;i<left+width-6;i+=13)for(let j=132-h;j<112;j+=15)box(i,j,6,9,1,paper)
+  }
+  box(158,27,44,95,3,ink);box(154,25,52,5,2,accent)
+  dot(180,49,13,paper);box(179,40,2,10,1,ink);box(179,48,8,2,1,ink)
+  for(let i=166;i<198;i+=12)box(i,73,5,49,2,paper)
+  for(const i of [25,77,124,236,290,334]){
+   box(i-1,95,2,27,1,ink);dot(i,90,12,green);dot(i+4,98,9,green)
+  }
+  box(14,121,332,2,1,soft)
+  box(44,144,272,4,2,soft);box(44,144,x-44+.1,4,2,accent)
+  for(const i of [44,180,316]){dot(i,146,7,i<=x?accent:soft);dot(i,146,3,paper)}
+  const y=94-Math.sin(q*Math.PI*8)*Math.sin(q*Math.PI)
+  box(x-34,y,68,32,7,accent);box(x-30,y+5,60,14,3,'#19293a')
+  for(let i=-16;i<=16;i+=16)box(x+i,y+5,2,14,0,accent)
+  box(x-34,y+21,56,3,1,'#fff');box(x+27,y+22,7,4,2,'#ffe29e')
+  for(const i of [-20,20]){dot(x+i,126,7,'#19293a');dot(x+i,126,3,'#fff')}
+ }
+ if(motion.matches){skip.textContent='Done';scene(1);return}
+ const start=performance.now()
+ function tick(now){const t=Math.min(1,(now-start)/2500);scene(t);overlay.style.opacity=String(Math.min(1,(1-t)*10));if(t<1)frame=requestAnimationFrame(tick);else close()}
+ tick(start);timer=setTimeout(close,2550)
+}
+campusIntro(true)
+
+
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
 
