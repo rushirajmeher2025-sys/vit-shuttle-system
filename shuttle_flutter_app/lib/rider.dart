@@ -144,6 +144,9 @@ extension _RiderTools on _PlannerState {
     try {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        if (!mounted) return;
+        await context.findAncestorStateOfType<_OpeningState>()?.dismissed;
+        if (!mounted || !gps || phase != 0) return;
         permission = await Geolocator.requestPermission();
       }
       if (![LocationPermission.always, LocationPermission.whileInUse]

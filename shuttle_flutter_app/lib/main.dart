@@ -209,7 +209,12 @@ class MyApp extends StatelessWidget {
     return ValueListenableBuilder<bool>(
         valueListenable: night,
         builder: (context, dark, _) => MaterialApp(
-            builder: (_, child) => WaylineOpening(child: child!),
+            builder: (_, child) => WaylineOpening(
+                firstFrame:
+                    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                        ? WidgetsBinding.instance.waitUntilFirstFrameRasterized
+                        : null,
+                child: child!),
             navigatorKey: appNav,
             scaffoldMessengerKey: appMessages,
             title: 'Wayline · VIT Vellore',
@@ -230,8 +235,7 @@ class MyApp extends StatelessWidget {
                         backgroundColor: kBlue,
                         foregroundColor: dark ? kBg : Colors.white,
                         minimumSize: const Size(44, 52),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15))))),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))))),
             home: const RoleSelectionScreen()));
   }
 }

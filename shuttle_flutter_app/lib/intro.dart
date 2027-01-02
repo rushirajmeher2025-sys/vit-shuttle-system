@@ -2,13 +2,27 @@ part of 'main.dart';
 
 class WaylineOpening extends StatefulWidget {
   final Widget child;
-  const WaylineOpening({super.key, required this.child});
+  final Future<void>? firstFrame;
+  const WaylineOpening({super.key, required this.child, this.firstFrame});
   @override
   State<WaylineOpening> createState() => _OpeningState();
 }
 
 class _OpeningState extends State<WaylineOpening> {
   bool visible = false, checked = false;
+  final _done = Completer<void>();
+  Future<void> get dismissed => _done.future;
+  void _dismiss() {
+    if (!_done.isCompleted) _done.complete();
+    visible = false;
+  }
+
+  @override
+  void dispose() {
+    _dismiss();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -21,7 +35,7 @@ class _OpeningState extends State<WaylineOpening> {
         visible = !reduced;
       }
     }
-    if (reduced) visible = false;
+    if (reduced || !visible) _dismiss();
   }
 
   @override
@@ -30,7 +44,8 @@ class _OpeningState extends State<WaylineOpening> {
             excluding: visible,
             child: ExcludeSemantics(excluding: visible, child: widget.child)),
         if (visible)
-          CampusOpening(onDone: () => setState(() => visible = false))
+          CampusOpening(
+              firstFrame: widget.firstFrame, onDone: () => setState(_dismiss))
       ]);
 }
 
@@ -45,7 +60,8 @@ void replayOpening(BuildContext context) {
 
 class CampusOpening extends StatefulWidget {
   final VoidCallback onDone;
-  const CampusOpening({super.key, required this.onDone});
+  final Future<void>? firstFrame;
+  const CampusOpening({super.key, required this.onDone, this.firstFrame});
   @override
   State<CampusOpening> createState() => _RideState();
 }
@@ -54,7 +70,7 @@ class _RideState extends State<CampusOpening>
     with SingleTickerProviderStateMixin {
   late final AnimationController ride = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 2500));
-  bool finished = false;
+  bool finished = false, ready = false;
   void finish() {
     if (finished || !mounted) return;
     finished = true;
@@ -65,6 +81,14 @@ class _RideState extends State<CampusOpening>
   @override
   void initState() {
     super.initState();
+    // The Android launch screen can cover the first few seconds of a cold start.
+    final frame = widget.firstFrame;
+    ready = frame == null;
+    frame?.then((_) {
+      if (!mounted || finished) return;
+      ready = true;
+      if (!MediaQuery.disableAnimationsOf(context)) ride.forward();
+    });
     ride.addStatusListener((s) {
       if (s == AnimationStatus.completed) finish();
     });
@@ -75,7 +99,7 @@ class _RideState extends State<CampusOpening>
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
       ride.stop();
-    } else if (!ride.isAnimating && !finished) {
+    } else if (ready && !ride.isAnimating && !finished) {
       ride.forward();
     }
   }

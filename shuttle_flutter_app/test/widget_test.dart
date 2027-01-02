@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shuttle_flutter_app/main.dart';
@@ -5,6 +6,29 @@ import 'package:shuttle_flutter_app/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+      'Cold start waits for the first Android frame before timing the intro',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    store = await SharedPreferences.getInstance();
+    addTearDown(() {
+      store = null;
+    });
+    final frame = Completer<void>();
+    await tester.pumpWidget(MaterialApp(
+        home: WaylineOpening(
+            firstFrame: frame.future, child: const Text('Planner'))));
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Skip intro'), findsOneWidget);
+    frame.complete();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Skip intro'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(find.text('Skip intro'), findsNothing);
+  });
+
   testWidgets(
       'Opening plays once, auto closes, supports skip and reduced motion',
       (tester) async {
